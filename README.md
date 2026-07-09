@@ -15,7 +15,7 @@ utilization = generation_mwh / capacity_mw
 predicted_generation_mwh = predicted_utilization * capacity_mw
 ```
 
-The training pipeline prefers `LightGBMRegressor` when LightGBM is installed. In this environment, LightGBM is unavailable, so the pipeline falls back to `HistGradientBoostingRegressor`.
+The training pipeline prefers `LGBMRegressor` when LightGBM is installed. In this environment, LightGBM is unavailable, so the pipeline falls back to `HistGradientBoostingRegressor`.
 
 ## Data And Preprocessing
 
@@ -63,8 +63,8 @@ Training produces:
 - `outputs/figures/actual_vs_predicted.png`
 - `outputs/figures/feature_importance.png` when the fitted estimator exposes feature importances
 - `outputs/feature_importance.csv` when the fitted estimator exposes feature importances
-- `outputs/figures/error_by_region.csv`
-- `outputs/figures/error_by_hour.csv`
+- `outputs/error_by_region.csv`
+- `outputs/error_by_hour.csv`
 
 `models/` and `outputs/` are generated directories and are not committed to git.
 

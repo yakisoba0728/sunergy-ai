@@ -50,10 +50,15 @@ def test_write_prediction_plots_writes_plots_and_error_summaries(tmp_path: Path)
     )
     feature_importance = pd.DataFrame({"feature": ["temp", "cloud_cover"], "importance": [0.8, 0.2]})
 
-    write_prediction_plots(results, tmp_path, feature_importance=feature_importance)
+    write_prediction_plots(
+        results,
+        tmp_path / "figures",
+        summary_output_dir=tmp_path,
+        feature_importance=feature_importance,
+    )
 
-    assert (tmp_path / "actual_vs_predicted.png").is_file()
-    assert (tmp_path / "feature_importance.png").is_file()
+    assert (tmp_path / "figures" / "actual_vs_predicted.png").is_file()
+    assert (tmp_path / "figures" / "feature_importance.png").is_file()
     assert (tmp_path / "error_by_region.csv").is_file()
     assert (tmp_path / "error_by_hour.csv").is_file()
 

@@ -151,3 +151,5 @@ def test_train_all_uses_time_split_and_excludes_target_null_rows(tmp_path, monke
     assert (tmp_path / "outputs" / "metrics.json").is_file()
     assert (tmp_path / "outputs" / "test_predictions.csv").is_file()
     assert (tmp_path / "outputs" / "figures" / "actual_vs_predicted.png").is_file()
+    assert (tmp_path / "outputs" / "error_by_region.csv").is_file()
+    assert (tmp_path / "outputs" / "error_by_hour.csv").is_file()

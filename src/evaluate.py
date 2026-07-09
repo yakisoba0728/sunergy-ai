@@ -83,8 +83,15 @@ def write_error_summaries(results: pd.DataFrame, output_dir: Path) -> None:
         hour_summary.to_csv(output_dir / "error_by_hour.csv", index=False)
 
 
-def write_prediction_plots(results: pd.DataFrame, output_dir: Path, feature_importance: pd.DataFrame | None = None) -> None:
+def write_prediction_plots(
+    results: pd.DataFrame,
+    output_dir: Path,
+    feature_importance: pd.DataFrame | None = None,
+    summary_output_dir: Path | None = None,
+) -> None:
     output_dir.mkdir(parents=True, exist_ok=True)
+    summary_dir = output_dir if summary_output_dir is None else Path(summary_output_dir)
+    summary_dir.mkdir(parents=True, exist_ok=True)
     sample = results.sort_values("datetime").tail(min(len(results), 1000))
     fig, ax = plt.subplots(figsize=(12, 5))
     ax.plot(sample["datetime"], sample["actual_generation_mwh"], label="Actual", linewidth=1.2)
@@ -107,4 +114,4 @@ def write_prediction_plots(results: pd.DataFrame, output_dir: Path, feature_impo
         fig.savefig(output_dir / "feature_importance.png")
         plt.close(fig)
 
-    write_error_summaries(results, output_dir)
+    write_error_summaries(results, summary_dir)

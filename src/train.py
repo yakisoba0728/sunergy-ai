@@ -227,7 +227,7 @@ def train_all(root: Path = Path(".")) -> dict:
     feature_importance = _feature_importance(utilization_model)
     if not feature_importance.empty:
         feature_importance.to_csv(outputs_dir / "feature_importance.csv", index=False)
-    write_prediction_plots(results, figures_dir, feature_importance)
+    write_prediction_plots(results, figures_dir, summary_output_dir=outputs_dir, feature_importance=feature_importance)
 
     joblib.dump(
         {
