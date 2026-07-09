@@ -44,6 +44,20 @@ def test_predict_generation_raises_clear_error_when_utilization_capacity_missing
         predict_generation(bundle, rows)
 
 
+@pytest.mark.parametrize("capacity_mw", [0.0, -10.0])
+def test_predict_generation_rejects_non_positive_capacity_for_utilization(capacity_mw: float):
+    bundle = {
+        "model": ConstantModel(0.25),
+        "features": ["capacity_mw"],
+        "target": "utilization",
+        "estimator": "test",
+    }
+    rows = pd.DataFrame({"capacity_mw": [capacity_mw]})
+
+    with pytest.raises(ValueError, match="positive"):
+        predict_generation(bundle, rows)
+
+
 def test_predict_generation_builds_missing_time_features_for_manual_rows():
     bundle = {
         "model": ConstantModel(12.5),
@@ -73,6 +87,34 @@ def test_predict_generation_builds_missing_time_features_for_manual_rows():
 
     assert result.loc[0, "predicted_generation_mwh"] == 12.5
     assert result.loc[0, "predicted_utilization"] == pytest.approx(0.25)
+
+
+def test_predict_generation_preserves_original_row_order_after_feature_build():
+    class HourModel:
+        def predict(self, rows):
+            return rows["hour"].astype(float).to_numpy()
+
+    bundle = {
+        "model": HourModel(),
+        "features": ["source", "region", "hour"],
+        "target": "generation_mwh",
+        "estimator": "test",
+    }
+    rows = pd.DataFrame(
+        {
+            "datetime": [
+                pd.Timestamp("2024-06-01 03:00:00"),
+                pd.Timestamp("2024-06-01 01:00:00"),
+            ],
+            "source": ["manual", "manual"],
+            "region": ["제주특별자치도", "제주특별자치도"],
+            "capacity_mw": [50.0, 50.0],
+        }
+    )
+
+    result = predict_generation(bundle, rows)
+
+    assert list(result["predicted_generation_mwh"]) == [3.0, 1.0]
 
 
 def test_predict_generation_clips_direct_generation_and_avoids_divide_by_zero():

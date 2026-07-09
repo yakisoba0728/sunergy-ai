@@ -153,3 +153,52 @@ def test_train_all_uses_time_split_and_excludes_target_null_rows(tmp_path, monke
     assert (tmp_path / "outputs" / "figures" / "actual_vs_predicted.png").is_file()
     assert (tmp_path / "outputs" / "error_by_region.csv").is_file()
     assert (tmp_path / "outputs" / "error_by_hour.csv").is_file()
+
+
+def test_train_all_excludes_target_history_features_from_serialized_bundles(tmp_path, monkeypatch):
+    base = pd.DataFrame(
+        {
+            "source": ["national_training"] * 6,
+            "region": ["제주특별자치도"] * 6,
+            "datetime": pd.date_range("2024-01-01 00:00", periods=6, freq="h"),
+            "capacity_mw": [100.0, 101.0, 102.0, 103.0, 104.0, 105.0],
+            "generation_mwh": [10.0, 11.0, 12.0, 13.0, 14.0, 15.0],
+            "utilization": [0.10, 0.11, 0.12, 0.13, 0.14, 0.15],
+            "hour": list(range(6)),
+            "lag_1_generation_mwh": [np.nan, 10.0, 11.0, 12.0, 13.0, 14.0],
+            "rolling_24_generation_mwh": [np.nan, 10.0, 10.5, 11.0, 11.5, 12.0],
+        }
+    )
+
+    monkeypatch.setattr("src.train.load_raw_sources", lambda root: {"national_training": pd.DataFrame({"raw": [1]})})
+    monkeypatch.setattr("src.train.build_model_frame", lambda sources: base.copy())
+    monkeypatch.setattr("src.train.build_features", lambda frame: frame.copy())
+    monkeypatch.setattr("src.train.make_estimator", lambda random_state=42: ("fake_estimator", object()))
+    monkeypatch.setattr("src.train._feature_importance", lambda model: pd.DataFrame())
+
+    class FakePipeline:
+        def fit(self, x, y):
+            return self
+
+        def predict(self, x):
+            return np.ones(len(x), dtype=float) * 0.5
+
+    monkeypatch.setattr("src.train.make_pipeline", lambda features, estimator: FakePipeline())
+
+    dumped_payloads: dict[str, dict] = {}
+
+    def capture_dump(payload, destination):
+        dumped_payloads[Path(destination).name] = payload
+        Path(destination).write_text("stub", encoding="utf-8")
+
+    monkeypatch.setattr("src.train.joblib.dump", capture_dump)
+
+    train_all(tmp_path)
+
+    utilization_features = dumped_payloads["solarcast_utilization_model.pkl"]["features"]
+    generation_features = dumped_payloads["solarcast_generation_model.pkl"]["features"]
+
+    assert "lag_1_generation_mwh" not in utilization_features
+    assert "rolling_24_generation_mwh" not in utilization_features
+    assert "lag_1_generation_mwh" not in generation_features
+    assert "rolling_24_generation_mwh" not in generation_features

@@ -65,6 +65,36 @@ def test_time_split_orders_tied_timestamps_by_source_then_region():
     ]
 
 
+def test_time_split_keeps_identical_timestamps_in_single_split():
+    frame = pd.DataFrame(
+        {
+            "source": ["alpha", "beta", "alpha", "beta", "alpha", "beta", "alpha", "beta"],
+            "region": ["north", "north", "south", "south", "east", "east", "west", "west"],
+            "datetime": pd.to_datetime(
+                [
+                    "2024-01-01 00:00",
+                    "2024-01-01 00:00",
+                    "2024-01-01 01:00",
+                    "2024-01-01 01:00",
+                    "2024-01-01 02:00",
+                    "2024-01-01 02:00",
+                    "2024-01-01 03:00",
+                    "2024-01-01 03:00",
+                ]
+            ),
+        }
+    )
+
+    train, val, test = time_split(frame, train_size=0.5, val_size=0.25)
+
+    assert set(train["datetime"]) == {
+        pd.Timestamp("2024-01-01 00:00"),
+        pd.Timestamp("2024-01-01 01:00"),
+    }
+    assert set(val["datetime"]) == {pd.Timestamp("2024-01-01 02:00")}
+    assert set(test["datetime"]) == {pd.Timestamp("2024-01-01 03:00")}
+
+
 def test_build_features_orders_chronologically_then_source_then_region():
     frame = pd.DataFrame(
         {

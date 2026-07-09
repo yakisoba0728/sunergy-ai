@@ -53,6 +53,8 @@ python3 -m src.train
 
 This writes generated artifacts to `models/` and `outputs/`.
 
+The serialized production bundles are trained only on serving-safe inputs such as weather, calendar, region, source, and capacity fields. They do not require recent actual generation history at inference time.
+
 ## Generated Artifacts
 
 Training produces:
@@ -76,10 +78,10 @@ Current local result from `outputs/metrics.json`:
 
 | Model | Target | MAE | RMSE | R2 | MAPE |
 | --- | --- | ---: | ---: | ---: | ---: |
-| Utilization path | utilization | 0.0211 | 0.0381 | 0.9602 | 12.11% |
-| Utilization path | generation | 13.8447 | 43.6035 | 0.9486 | 35.84% |
-| Direct generation | generation | 21.1165 | 94.4427 | 0.8066 | 370.30% |
-| Linear baseline | generation | 22.3753 | 57.7594 | 0.9277 | 5297.31% |
+| Utilization path | utilization | 0.0310 | 0.0522 | 0.9195 | 63.05% |
+| Utilization path | generation | 20.5449 | 59.0706 | 0.8932 | 627.44% |
+| Direct generation | generation | 65.3400 | 199.9576 | 0.0596 | 1458.19% |
+| Linear baseline | generation | 73.9157 | 205.5328 | 0.0064 | 12145.80% |
 
 The current run used `hist_gradient_boosting` because LightGBM is not installed in this environment.
 

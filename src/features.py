@@ -42,10 +42,22 @@ def build_features(df: pd.DataFrame) -> pd.DataFrame:
 
 def time_split(df: pd.DataFrame, train_size: float = 0.7, val_size: float = 0.15):
     ordered = df.sort_values(_ordered_columns(df), kind="mergesort").reset_index(drop=True)
-    n_rows = len(ordered)
-    train_end = int(n_rows * train_size)
-    val_end = train_end + int(n_rows * val_size)
-    return ordered.iloc[:train_end].copy(), ordered.iloc[train_end:val_end].copy(), ordered.iloc[val_end:].copy()
+    if ordered.empty:
+        return ordered.copy(), ordered.copy(), ordered.copy()
+
+    unique_datetimes = ordered["datetime"].drop_duplicates().reset_index(drop=True)
+    n_timestamps = len(unique_datetimes)
+    train_end = int(n_timestamps * train_size)
+    val_end = train_end + int(n_timestamps * val_size)
+
+    train_datetimes = unique_datetimes.iloc[:train_end]
+    val_datetimes = unique_datetimes.iloc[train_end:val_end]
+    test_datetimes = unique_datetimes.iloc[val_end:]
+
+    train = ordered[ordered["datetime"].isin(train_datetimes)].copy()
+    val = ordered[ordered["datetime"].isin(val_datetimes)].copy()
+    test = ordered[ordered["datetime"].isin(test_datetimes)].copy()
+    return train, val, test
 
 
 def feature_columns(df: pd.DataFrame, target: str) -> list[str]:

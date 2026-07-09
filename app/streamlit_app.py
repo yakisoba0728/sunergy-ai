@@ -52,7 +52,7 @@ with st.form("prediction_form"):
     region = st.selectbox("지역", REGIONS)
     selected_date = st.date_input("날짜")
     selected_time = st.time_input("시간", value=time(hour=12))
-    capacity_mw = st.number_input("설비용량 (MW)", min_value=0.0, value=100.0, step=1.0)
+    capacity_mw = st.number_input("설비용량 (MW)", min_value=0.1, value=100.0, step=0.1)
 
     col1, col2 = st.columns(2)
     with col1:

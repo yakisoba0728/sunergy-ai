@@ -18,6 +18,11 @@ from src.features import build_features, feature_columns, time_split
 from src.load_data import load_raw_sources
 from src.preprocess import build_model_frame
 
+_TARGET_HISTORY_FEATURES = {
+    "lag_1_generation_mwh",
+    "rolling_24_generation_mwh",
+}
+
 
 def make_estimator(random_state: int = 42):
     try:
@@ -149,6 +154,16 @@ def _fit_generation_baseline(
     return regression_metrics(y_eval, pred)
 
 
+def _production_features(df: pd.DataFrame, target: str) -> list[str]:
+    features = feature_columns(df, target=target)
+    excluded = set(_TARGET_HISTORY_FEATURES)
+    if target == "utilization":
+        excluded.add("generation_mwh")
+    if target == "generation_mwh":
+        excluded.add("utilization")
+    return [column for column in features if column not in excluded]
+
+
 def train_all(root: Path = Path(".")) -> dict:
     root = Path(root)
     models_dir = root / "models"
@@ -165,7 +180,7 @@ def train_all(root: Path = Path(".")) -> dict:
 
     utilization_frame = supervised.dropna(subset=["utilization", "capacity_mw"]).copy()
     util_train, util_val, util_test = time_split(utilization_frame)
-    util_features = [column for column in feature_columns(utilization_frame, target="utilization") if column != "generation_mwh"]
+    util_features = _production_features(utilization_frame, target="utilization")
     estimator_name, estimator = make_estimator()
     utilization_model, util_eval_frame, y_util_eval, pred_util = _fit_and_predict(
         util_train,
@@ -181,7 +196,7 @@ def train_all(root: Path = Path(".")) -> dict:
     capacity = util_eval_frame["capacity_mw"].astype(float).to_numpy()
     pred_generation = pred_util * capacity
 
-    generation_features = [column for column in feature_columns(supervised, target="generation_mwh") if column != "utilization"]
+    generation_features = _production_features(supervised, target="generation_mwh")
     _, generation_estimator = make_estimator()
     generation_model, gen_eval_frame, y_gen_eval, pred_gen_direct = _fit_and_predict(
         train,
