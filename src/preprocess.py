@@ -79,7 +79,7 @@ def standardize_source(source: str, df: pd.DataFrame) -> pd.DataFrame:
         out["generation_mwh"] = df.get("발전량(Target)")
     elif source == "jeju_training":
         out["datetime"] = pd.to_datetime(df.get("일자 및 시각"), errors="coerce")
-        out["region"] = df.get("시도명", "제주").map(normalize_region)
+        out["region"] = df["시도명"].map(normalize_region) if "시도명" in df else "제주특별자치도"
         out["capacity_mw"] = df.get("태양광설비용량(MW)")
         out["temperature"] = df.get("기온")
         out["rainfall"] = df.get("강수량(mm)")
@@ -144,6 +144,7 @@ def build_model_frame(sources: dict[str, pd.DataFrame]) -> pd.DataFrame:
         .sort_values(["source", "region", "datetime"])
         .reset_index(drop=True)
     )
+    combined = combined.dropna(subset=["generation_mwh"]).reset_index(drop=True)
     valid_capacity = combined["capacity_mw"] > 0
     combined["utilization"] = np.where(
         valid_capacity,

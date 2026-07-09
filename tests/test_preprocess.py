@@ -34,6 +34,19 @@ def test_standardize_kpx_filters_wind_and_creates_datetime():
     assert result.loc[0, "datetime"] == pd.Timestamp("2025-01-01 00:00:00")
 
 
+def test_standardize_jeju_training_defaults_missing_region_to_jeju():
+    raw = pd.DataFrame(
+        {
+            "일자 및 시각": ["2024-01-01 10:00", "2024-01-01 11:00"],
+            "태양광 발전량 합계(MWh)": [10.0, 12.0],
+        }
+    )
+
+    result = standardize_source("jeju_training", raw)
+
+    assert result["region"].tolist() == ["제주특별자치도", "제주특별자치도"]
+
+
 def test_build_model_frame_computes_utilization_and_aggregates_duplicate_keys():
     raw = pd.DataFrame(
         {
@@ -52,3 +65,21 @@ def test_build_model_frame_computes_utilization_and_aggregates_duplicate_keys():
     assert result.loc[0, "generation_mwh"] == 12.0
     assert result.loc[0, "temperature"] == 6.0
     assert result.loc[0, "utilization"] == 0.12
+
+
+def test_build_model_frame_drops_missing_generation_but_keeps_missing_utilization():
+    raw = pd.DataFrame(
+        {
+            "시도명": ["제주", "제주"],
+            "발전일자": ["2024-01-01 10:00", "2024-01-01 11:00"],
+            "설비용량(MW)": [100.0, None],
+            "발전량(MWh)": [None, 15.0],
+        }
+    )
+
+    result = build_model_frame({"national_training": raw})
+
+    assert len(result) == 1
+    assert result.loc[0, "datetime"] == pd.Timestamp("2024-01-01 11:00:00")
+    assert result.loc[0, "generation_mwh"] == 15.0
+    assert pd.isna(result.loc[0, "utilization"])
