@@ -70,9 +70,11 @@ def _concat_frames(*frames: pd.DataFrame) -> pd.DataFrame:
 
 
 def _resolve_fit_frame(train: pd.DataFrame, val: pd.DataFrame, fallback: pd.DataFrame) -> pd.DataFrame:
-    fit_frame = _concat_frames(train, val)
+    if not train.empty:
+        return train.copy()
+    fit_frame = _concat_frames(val, fallback)
     if fit_frame.empty:
-        return fallback.copy()
+        return train.copy()
     return fit_frame
 
 
