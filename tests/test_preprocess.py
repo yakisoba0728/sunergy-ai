@@ -1,4 +1,4 @@
-from src.preprocess import normalize_region
+from src.preprocess import build_model_frame, normalize_region, standardize_source
 
 import pandas as pd
 
@@ -14,3 +14,41 @@ def test_normalize_region_preserves_missing_values():
 
     assert pd.isna(normalize_region(nan_value))
     assert normalize_region(pd.NA) is pd.NA
+
+
+def test_standardize_kpx_filters_wind_and_creates_datetime():
+    raw = pd.DataFrame(
+        {
+            "거래일": ["2025-01-01", "2025-01-01"],
+            "거래시간": [1, 1],
+            "지역": ["제주특별자치도", "제주특별자치도"],
+            "연료원": ["태양광", "풍력"],
+            "전력거래량(MWh)": [10.0, 20.0],
+        }
+    )
+
+    result = standardize_source("kpx_2025", raw)
+
+    assert len(result) == 1
+    assert result.loc[0, "generation_mwh"] == 10.0
+    assert result.loc[0, "datetime"] == pd.Timestamp("2025-01-01 00:00:00")
+
+
+def test_build_model_frame_computes_utilization_and_aggregates_duplicate_keys():
+    raw = pd.DataFrame(
+        {
+            "시도명": ["제주", "제주"],
+            "발전일자": ["2024-01-01 10:00", "2024-01-01 10:00"],
+            "설비용량(MW)": [100.0, 100.0],
+            "기온": [5.0, 7.0],
+            "발전량(MWh)": [10.0, 14.0],
+        }
+    )
+
+    result = build_model_frame({"national_training": raw})
+
+    assert len(result) == 1
+    assert result.loc[0, "region"] == "제주특별자치도"
+    assert result.loc[0, "generation_mwh"] == 12.0
+    assert result.loc[0, "temperature"] == 6.0
+    assert result.loc[0, "utilization"] == 0.12
