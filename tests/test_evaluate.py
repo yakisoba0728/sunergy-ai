@@ -15,6 +15,17 @@ def test_regression_metrics_excludes_zero_actuals_from_mape():
     assert "r2" in metrics
 
 
+def test_regression_metrics_excludes_near_zero_actuals_from_mape():
+    metrics = regression_metrics(
+        np.array([1e-8, 10.0, 20.0]),
+        np.array([5.0, 12.0, 18.0]),
+        mape_floor=1e-6,
+    )
+
+    assert round(metrics["mae"], 4) == 3.0
+    assert round(metrics["mape"], 4) == 0.15
+
+
 def test_regression_metrics_returns_nan_when_no_finite_pairs_remain():
     metrics = regression_metrics(np.array([np.nan, np.inf]), np.array([1.0, 2.0]))
 
