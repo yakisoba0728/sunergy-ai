@@ -154,11 +154,15 @@ def test_train_all_uses_time_split_and_excludes_target_null_rows(tmp_path, monke
     )
     assert (tmp_path / "models" / "solarcast_utilization_model.pkl").is_file()
     assert (tmp_path / "models" / "solarcast_generation_model.pkl").is_file()
+    assert (tmp_path / "models" / "solarcast_knn_generation_model.pkl").is_file()
     assert (tmp_path / "outputs" / "metrics.json").is_file()
     assert (tmp_path / "outputs" / "test_predictions.csv").is_file()
+    assert (tmp_path / "outputs" / "knn_test_predictions.csv").is_file()
     assert (tmp_path / "outputs" / "figures" / "actual_vs_predicted.png").is_file()
     assert (tmp_path / "outputs" / "error_by_region.csv").is_file()
     assert (tmp_path / "outputs" / "error_by_hour.csv").is_file()
+    assert (tmp_path / "outputs" / "knn_error_by_region.csv").is_file()
+    assert (tmp_path / "outputs" / "knn_error_by_hour.csv").is_file()
 
 
 def test_train_all_excludes_target_history_features_from_serialized_bundles(tmp_path, monkeypatch):
@@ -203,8 +207,11 @@ def test_train_all_excludes_target_history_features_from_serialized_bundles(tmp_
 
     utilization_features = dumped_payloads["solarcast_utilization_model.pkl"]["features"]
     generation_features = dumped_payloads["solarcast_generation_model.pkl"]["features"]
+    knn_features = dumped_payloads["solarcast_knn_generation_model.pkl"]["features"]
 
     assert "lag_1_generation_mwh" not in utilization_features
     assert "rolling_24_generation_mwh" not in utilization_features
     assert "lag_1_generation_mwh" not in generation_features
     assert "rolling_24_generation_mwh" not in generation_features
+    assert "lag_1_generation_mwh" not in knn_features
+    assert "rolling_24_generation_mwh" not in knn_features

@@ -17,7 +17,7 @@ predicted_generation_mwh = predicted_utilization * capacity_mw
 
 The training pipeline prefers `LGBMRegressor` when LightGBM is installed. In this environment, LightGBM is unavailable, so the pipeline falls back to `HistGradientBoostingRegressor`.
 
-For comparison, the training output also includes simpler baselines: linear regression and a sampled K-nearest neighbors regression baseline. KNN is easy to explain, but it is used as a comparison baseline rather than the main model because full KNN prediction is expensive on this million-row dataset.
+For the demo and presentation, the visible model is K-nearest neighbors regression. The training pipeline still writes the utilization and direct-generation models for comparison, but the Streamlit app loads the saved KNN generation model first and the analysis tab shows only KNN results.
 
 ## Data And Preprocessing
 
@@ -60,9 +60,13 @@ The serialized production bundles are trained only on serving-safe inputs such a
 ## Generated Artifacts
 
 Training produces:
+- `models/solarcast_knn_generation_model.pkl`
 - `models/solarcast_utilization_model.pkl`
 - `models/solarcast_generation_model.pkl`
 - `outputs/metrics.json`
+- `outputs/knn_test_predictions.csv`
+- `outputs/knn_error_by_region.csv`
+- `outputs/knn_error_by_hour.csv`
 - `outputs/test_predictions.csv`
 - `outputs/figures/actual_vs_predicted.png`
 - `outputs/figures/feature_importance.png` when the fitted estimator exposes feature importances
@@ -76,17 +80,13 @@ Training produces:
 
 Evaluation reports MAE, RMSE, R2, and MAPE. MAPE excludes rows where actual generation is zero or near zero.
 
-Current local result from `outputs/metrics.json`:
+Current local KNN result from `outputs/metrics.json`:
 
 | Model | Target | MAE | RMSE | R2 | MAPE |
 | --- | --- | ---: | ---: | ---: | ---: |
-| Utilization path | utilization | 0.0310 | 0.0522 | 0.9195 | 63.05% |
-| Utilization path | generation | 20.5449 | 59.0706 | 0.8932 | 627.44% |
-| Direct generation | generation | 65.3400 | 199.9576 | 0.0596 | 1458.19% |
 | KNN baseline | generation | 68.0131 | 195.7532 | 0.0903 | 4074.24% |
-| Linear baseline | generation | 73.9157 | 205.5328 | 0.0064 | 12145.80% |
 
-The current run used `hist_gradient_boosting` because LightGBM is not installed in this environment.
+The saved demo model reports estimator `knn`. LightGBM or `hist_gradient_boosting` only affects the comparison bundles produced by the same training run.
 
 ## Prediction API And Demo
 
@@ -99,7 +99,7 @@ import pandas as pd
 
 from src.predict import load_model_bundle, predict_generation
 
-bundle = load_model_bundle(Path("models/solarcast_utilization_model.pkl"))
+bundle = load_model_bundle(Path("models/solarcast_knn_generation_model.pkl"))
 rows = pd.DataFrame([
     {
         "datetime": pd.Timestamp("2024-06-01 13:00:00"),
@@ -125,7 +125,7 @@ Run the Streamlit demo:
 streamlit run app/streamlit_app.py
 ```
 
-The demo accepts region, date, time, capacity, and weather inputs, then shows predicted utilization and generation.
+The demo accepts region, date, time, capacity, and weather inputs, then shows KNN-predicted utilization and generation.
 
 ## Repository Structure
 
