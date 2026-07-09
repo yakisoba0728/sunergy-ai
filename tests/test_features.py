@@ -34,6 +34,86 @@ def test_time_split_preserves_chronological_order():
     assert val["datetime"].max() < test["datetime"].min()
 
 
+def test_time_split_orders_tied_timestamps_by_source_then_region():
+    frame = pd.DataFrame(
+        {
+            "source": ["beta", "beta", "alpha", "alpha", "beta", "alpha"],
+            "region": ["south", "north", "south", "north", "south", "north"],
+            "datetime": pd.to_datetime(
+                [
+                    "2024-01-01 00:00",
+                    "2024-01-01 00:00",
+                    "2024-01-01 00:00",
+                    "2024-01-01 00:00",
+                    "2024-01-01 01:00",
+                    "2024-01-01 01:00",
+                ]
+            ),
+        }
+    )
+
+    train, val, test = time_split(frame, train_size=0.5, val_size=0.25)
+    ordered = pd.concat([train, val, test], ignore_index=True)
+
+    assert ordered[["source", "region"]].to_dict("records") == [
+        {"source": "alpha", "region": "north"},
+        {"source": "alpha", "region": "south"},
+        {"source": "beta", "region": "north"},
+        {"source": "beta", "region": "south"},
+        {"source": "alpha", "region": "north"},
+        {"source": "beta", "region": "south"},
+    ]
+
+
+def test_build_features_orders_chronologically_then_source_then_region():
+    frame = pd.DataFrame(
+        {
+            "source": ["beta", "alpha", "beta", "alpha"],
+            "region": ["south", "north", "north", "south"],
+            "datetime": pd.to_datetime(
+                [
+                    "2024-01-01 00:00",
+                    "2024-01-01 01:00",
+                    "2024-01-01 00:00",
+                    "2024-01-01 00:00",
+                ]
+            ),
+            "capacity_mw": [100.0, 100.0, 100.0, 100.0],
+            "generation_mwh": [3.0, 4.0, 2.0, 1.0],
+            "utilization": [0.03, 0.04, 0.02, 0.01],
+        }
+    )
+
+    result = build_features(frame)
+
+    assert result[["datetime", "source", "region", "generation_mwh"]].to_dict("records") == [
+        {
+            "datetime": pd.Timestamp("2024-01-01 00:00"),
+            "source": "alpha",
+            "region": "south",
+            "generation_mwh": 1.0,
+        },
+        {
+            "datetime": pd.Timestamp("2024-01-01 00:00"),
+            "source": "beta",
+            "region": "north",
+            "generation_mwh": 2.0,
+        },
+        {
+            "datetime": pd.Timestamp("2024-01-01 00:00"),
+            "source": "beta",
+            "region": "south",
+            "generation_mwh": 3.0,
+        },
+        {
+            "datetime": pd.Timestamp("2024-01-01 01:00"),
+            "source": "alpha",
+            "region": "north",
+            "generation_mwh": 4.0,
+        },
+    ]
+
+
 def test_feature_columns_excludes_targets_and_datetime():
     frame = pd.DataFrame(columns=["datetime", "generation_mwh", "utilization", "capacity_mw", "hour", "region"])
 

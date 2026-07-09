@@ -10,10 +10,16 @@ EXCLUDED_FEATURE_COLUMNS = {
     "utilization",
 }
 
+_ORDER_COLUMNS = ("datetime", "source", "region")
+
+
+def _ordered_columns(df: pd.DataFrame) -> list[str]:
+    return [column for column in _ORDER_COLUMNS if column in df.columns]
+
 
 def build_features(df: pd.DataFrame) -> pd.DataFrame:
     result = df.copy()
-    result = result.sort_values(["source", "region", "datetime"]).reset_index(drop=True)
+    result = result.sort_values(_ordered_columns(result), kind="mergesort").reset_index(drop=True)
     dt = pd.to_datetime(result["datetime"], errors="coerce")
     result["year"] = dt.dt.year
     result["month"] = dt.dt.month
@@ -35,7 +41,7 @@ def build_features(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def time_split(df: pd.DataFrame, train_size: float = 0.7, val_size: float = 0.15):
-    ordered = df.sort_values("datetime").reset_index(drop=True)
+    ordered = df.sort_values(_ordered_columns(df), kind="mergesort").reset_index(drop=True)
     n_rows = len(ordered)
     train_end = int(n_rows * train_size)
     val_end = train_end + int(n_rows * val_size)
