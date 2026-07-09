@@ -63,8 +63,8 @@ Training produces:
 - `outputs/figures/actual_vs_predicted.png`
 - `outputs/figures/feature_importance.png` when the fitted estimator exposes feature importances
 - `outputs/feature_importance.csv` when the fitted estimator exposes feature importances
-- `outputs/error_by_region.csv`
-- `outputs/error_by_hour.csv`
+- `outputs/figures/error_by_region.csv`
+- `outputs/figures/error_by_hour.csv`
 
 `models/` and `outputs/` are generated directories and are not committed to git.
 
@@ -135,4 +135,3 @@ The demo accepts region, date, time, capacity, and weather inputs, then shows pr
 - `data/` source files used locally for training
 - `models/` generated model bundles
 - `outputs/` generated metrics, predictions, and plots
-
