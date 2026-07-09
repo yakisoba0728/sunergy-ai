@@ -5,6 +5,7 @@ import json
 from datetime import datetime, time
 from pathlib import Path
 
+import matplotlib.pyplot as plt
 import pandas as pd
 import streamlit as st
 
@@ -25,6 +26,14 @@ REGIONS = [
     "강원도",
     "광주광역시",
 ]
+
+plt.rcParams["font.family"] = ["AppleGothic", "Malgun Gothic", "DejaVu Sans"]
+plt.rcParams["axes.unicode_minus"] = False
+BLUE = "#2563eb"
+GOLD = "#f59e0b"
+PINK = "#db2777"
+INK = "#1f2937"
+GRID = "#e5e7eb"
 
 
 def _resolve_bundle() -> tuple[dict, Path]:
@@ -74,10 +83,12 @@ def _metrics_frame(metrics: dict) -> pd.DataFrame:
     util_generation = metrics.get("utilization_model", {}).get("generation_metrics", {})
     direct_generation = metrics.get("direct_generation_model", {}).get("generation_metrics", {})
     linear = metrics.get("linear_generation_baseline", {})
+    knn = metrics.get("knn_generation_baseline", {}).get("generation_metrics", {})
     for label, values in [
         ("이용률 기반", util_generation),
         ("직접 예측", direct_generation),
         ("선형 기준", linear),
+        ("KNN 기준", knn),
     ]:
         if values:
             rows.append(
@@ -113,27 +124,100 @@ def _render_metric_charts() -> None:
     score_cols[2].metric("R2", f"{generation_metrics.get('r2', float('nan')):.3f}")
 
     st.subheader("모델 비교")
-    st.bar_chart(metric_frame.set_index("model")[["MAE", "RMSE"]])
-    st.bar_chart(metric_frame.set_index("model")[["R2"]])
+    _render_model_comparison(metric_frame)
 
     hour_errors = _load_table("outputs/error_by_hour.csv")
     if not hour_errors.empty:
         st.subheader("시간대별 오차")
         hour_errors = hour_errors.sort_values("hour")
-        st.bar_chart(hour_errors.set_index("hour")[["mae", "rmse"]])
+        _render_hour_errors(hour_errors)
 
     region_errors = _load_table("outputs/error_by_region.csv")
     if not region_errors.empty:
         st.subheader("지역별 오차")
         top_regions = region_errors.sort_values("mae", ascending=False).head(12)
-        st.bar_chart(top_regions.set_index("region")[["mae", "rmse"]])
+        _render_region_errors(top_regions)
 
     predictions = _load_table("outputs/test_predictions.csv")
     if not predictions.empty:
         st.subheader("실제값과 예측값")
         sample = predictions.sort_values("datetime").tail(240).copy()
         sample["datetime"] = pd.to_datetime(sample["datetime"], errors="coerce")
-        st.line_chart(sample.set_index("datetime")[["actual_generation_mwh", "predicted_generation_mwh"]])
+        _render_prediction_lines(sample)
+
+
+def _prepare_axis(ax, title: str, subtitle: str | None = None) -> None:
+    ax.set_title(title, loc="left", fontsize=13, fontweight="bold", color=INK, pad=16)
+    if subtitle:
+        ax.text(0, 1.02, subtitle, transform=ax.transAxes, fontsize=9, color="#6b7280")
+    ax.grid(axis="x", color=GRID, linewidth=0.8)
+    ax.set_axisbelow(True)
+    for spine in ["top", "right", "left"]:
+        ax.spines[spine].set_visible(False)
+    ax.spines["bottom"].set_color(GRID)
+    ax.tick_params(colors="#4b5563", labelsize=9)
+
+
+def _render_model_comparison(metric_frame: pd.DataFrame) -> None:
+    ordered = metric_frame.sort_values("MAE", ascending=True).reset_index(drop=True)
+    fig, axes = plt.subplots(1, 2, figsize=(10, 3.6), dpi=150)
+    y = range(len(ordered))
+    axes[0].barh(y, ordered["MAE"], color=BLUE, height=0.5, label="MAE")
+    axes[0].barh(y, ordered["RMSE"], color=GOLD, height=0.22, label="RMSE")
+    axes[0].set_yticks(list(y), ordered["model"])
+    axes[0].invert_yaxis()
+    axes[0].legend(frameon=False, loc="lower right")
+    _prepare_axis(axes[0], "오차 비교", "낮을수록 좋음")
+
+    axes[1].barh(y, ordered["R2"], color=PINK, height=0.5)
+    axes[1].set_yticks(list(y), ordered["model"])
+    axes[1].invert_yaxis()
+    axes[1].set_xlim(min(0, float(ordered["R2"].min()) - 0.05), 1.0)
+    _prepare_axis(axes[1], "R2 비교", "높을수록 좋음")
+    fig.tight_layout()
+    st.pyplot(fig, clear_figure=True)
+
+
+def _render_hour_errors(hour_errors: pd.DataFrame) -> None:
+    fig, ax = plt.subplots(figsize=(10, 3.8), dpi=150)
+    ax.bar(hour_errors["hour"], hour_errors["mae"], color=BLUE, alpha=0.85, label="MAE")
+    ax.plot(hour_errors["hour"], hour_errors["rmse"], color=GOLD, linewidth=2.4, marker="o", markersize=3.5, label="RMSE")
+    ax.set_xticks(range(0, 24, 2))
+    ax.set_xlabel("시간", color="#4b5563")
+    ax.legend(frameon=False, loc="upper right")
+    _prepare_axis(ax, "시간대별 예측 오차", "일출/일몰 전후 오차 패턴 확인")
+    fig.tight_layout()
+    st.pyplot(fig, clear_figure=True)
+
+
+def _render_region_errors(region_errors: pd.DataFrame) -> None:
+    ordered = region_errors.sort_values("mae", ascending=True)
+    fig, ax = plt.subplots(figsize=(9, 4.4), dpi=150)
+    ax.barh(ordered["region"], ordered["mae"], color=BLUE, alpha=0.9, label="MAE")
+    ax.scatter(ordered["rmse"], ordered["region"], color=GOLD, s=28, label="RMSE")
+    ax.legend(frameon=False, loc="lower right")
+    _prepare_axis(ax, "지역별 예측 오차", "상위 12개 지역, 낮을수록 좋음")
+    fig.tight_layout()
+    st.pyplot(fig, clear_figure=True)
+
+
+def _render_prediction_lines(sample: pd.DataFrame) -> None:
+    fig, ax = plt.subplots(figsize=(10, 4.2), dpi=150)
+    ax.plot(sample["datetime"], sample["actual_generation_mwh"], color=INK, linewidth=1.6, label="실제")
+    ax.plot(sample["datetime"], sample["predicted_generation_mwh"], color=BLUE, linewidth=1.8, alpha=0.9, label="예측")
+    ax.fill_between(
+        sample["datetime"],
+        sample["actual_generation_mwh"],
+        sample["predicted_generation_mwh"],
+        color=BLUE,
+        alpha=0.08,
+    )
+    ax.legend(frameon=False, loc="upper left")
+    ax.set_ylabel("MWh", color="#4b5563")
+    _prepare_axis(ax, "실제값 vs 예측값", "최근 테스트 구간 240개 관측치")
+    fig.autofmt_xdate()
+    fig.tight_layout()
+    st.pyplot(fig, clear_figure=True)
 
 
 st.set_page_config(page_title="SolarCast AI", layout="centered")

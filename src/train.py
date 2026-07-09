@@ -10,8 +10,9 @@ from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import HistGradientBoostingRegressor
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LinearRegression
+from sklearn.neighbors import KNeighborsRegressor
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import OneHotEncoder
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 from src.evaluate import regression_metrics, write_prediction_plots
 from src.features import build_features, feature_columns, time_split
@@ -48,6 +49,18 @@ def make_preprocessor(features: list[str]) -> ColumnTransformer:
         transformers=[
             ("categorical", OneHotEncoder(handle_unknown="ignore"), categorical),
             ("numeric", Pipeline([("imputer", SimpleImputer(strategy="median", keep_empty_features=True))]), numeric),
+        ],
+        remainder="drop",
+    )
+
+
+def make_scaled_preprocessor(features: list[str]) -> ColumnTransformer:
+    categorical = [column for column in features if column in {"region", "source"}]
+    numeric = [column for column in features if column not in categorical]
+    return ColumnTransformer(
+        transformers=[
+            ("categorical", OneHotEncoder(handle_unknown="ignore"), categorical),
+            ("numeric", Pipeline([("imputer", SimpleImputer(strategy="median", keep_empty_features=True)), ("scale", StandardScaler())]), numeric),
         ],
         remainder="drop",
     )
@@ -154,6 +167,51 @@ def _fit_generation_baseline(
     return regression_metrics(y_eval, pred)
 
 
+def _sample_frame(frame: pd.DataFrame, max_rows: int) -> pd.DataFrame:
+    if len(frame) <= max_rows:
+        return frame.copy()
+    positions = np.linspace(0, len(frame) - 1, max_rows).round().astype(int)
+    return frame.iloc[np.unique(positions)].copy()
+
+
+def _fit_knn_generation_baseline(
+    train: pd.DataFrame,
+    val: pd.DataFrame,
+    test: pd.DataFrame,
+    features: list[str],
+    max_train_rows: int = 5000,
+    max_eval_rows: int = 5000,
+) -> dict:
+    fit_frame = _sample_frame(_resolve_fit_frame(train, val, test), max_train_rows)
+    eval_frame = _sample_frame(_resolve_eval_frame(test, val, fit_frame), max_eval_rows)
+    x_fit, y_fit = prepare_xy(fit_frame, features, "generation_mwh")
+    x_eval, y_eval = prepare_xy(eval_frame, features, "generation_mwh")
+    if x_fit.empty or x_eval.empty:
+        nan = float("nan")
+        return {
+            "generation_metrics": {"mae": nan, "rmse": nan, "r2": nan, "mape": nan},
+            "train_rows": int(len(x_fit)),
+            "eval_rows": int(len(x_eval)),
+            "n_neighbors": 0,
+        }
+
+    n_neighbors = min(5, len(x_fit))
+    baseline = Pipeline(
+        [
+            ("preprocess", make_scaled_preprocessor(features)),
+            ("model", KNeighborsRegressor(n_neighbors=n_neighbors, weights="distance")),
+        ]
+    )
+    baseline.fit(x_fit, y_fit)
+    pred = np.clip(baseline.predict(x_eval), 0, None)
+    return {
+        "generation_metrics": regression_metrics(y_eval, pred),
+        "train_rows": int(len(x_fit)),
+        "eval_rows": int(len(x_eval)),
+        "n_neighbors": int(n_neighbors),
+    }
+
+
 def _production_features(df: pd.DataFrame, target: str) -> list[str]:
     features = feature_columns(df, target=target)
     excluded = set(_TARGET_HISTORY_FEATURES)
@@ -233,6 +291,7 @@ def train_all(root: Path = Path(".")) -> dict:
             "generation_metrics": regression_metrics(y_gen_eval, pred_gen_direct),
         },
         "linear_generation_baseline": _fit_generation_baseline(train, val, test, generation_features),
+        "knn_generation_baseline": _fit_knn_generation_baseline(train, val, test, generation_features),
     }
     (outputs_dir / "metrics.json").write_text(
         json.dumps(metrics, ensure_ascii=False, indent=2),

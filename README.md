@@ -17,6 +17,8 @@ predicted_generation_mwh = predicted_utilization * capacity_mw
 
 The training pipeline prefers `LGBMRegressor` when LightGBM is installed. In this environment, LightGBM is unavailable, so the pipeline falls back to `HistGradientBoostingRegressor`.
 
+For comparison, the training output also includes simpler baselines: linear regression and a sampled K-nearest neighbors regression baseline. KNN is easy to explain, but it is used as a comparison baseline rather than the main model because full KNN prediction is expensive on this million-row dataset.
+
 ## Data And Preprocessing
 
 Raw source files live under `data/raw/`, with a ZIP fallback in `data/archive/` for the national training dataset when the extracted CSV is not present.
@@ -81,6 +83,7 @@ Current local result from `outputs/metrics.json`:
 | Utilization path | utilization | 0.0310 | 0.0522 | 0.9195 | 63.05% |
 | Utilization path | generation | 20.5449 | 59.0706 | 0.8932 | 627.44% |
 | Direct generation | generation | 65.3400 | 199.9576 | 0.0596 | 1458.19% |
+| KNN baseline | generation | 68.0131 | 195.7532 | 0.0903 | 4074.24% |
 | Linear baseline | generation | 73.9157 | 205.5328 | 0.0064 | 12145.80% |
 
 The current run used `hist_gradient_boosting` because LightGBM is not installed in this environment.
