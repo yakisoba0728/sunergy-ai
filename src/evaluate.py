@@ -14,13 +14,73 @@ def regression_metrics(y_true, y_pred, mape_floor: float = 1e-6) -> dict[str, fl
     valid = np.isfinite(y_true) & np.isfinite(y_pred)
     y_true = y_true[valid]
     y_pred = y_pred[valid]
+    if y_true.size == 0:
+        nan = float("nan")
+        return {"mae": nan, "rmse": nan, "r2": nan, "mape": nan}
+
     mape_mask = np.abs(y_true) > mape_floor
     return {
         "mae": float(mean_absolute_error(y_true, y_pred)),
         "rmse": float(np.sqrt(mean_squared_error(y_true, y_pred))),
-        "r2": float(r2_score(y_true, y_pred)),
+        "r2": float(r2_score(y_true, y_pred)) if y_true.size > 1 else float("nan"),
         "mape": float(np.mean(np.abs((y_true[mape_mask] - y_pred[mape_mask]) / y_true[mape_mask]))) if mape_mask.any() else float("nan"),
     }
+
+
+def _group_error_summary(
+    results: pd.DataFrame,
+    group_name: str,
+    group_values: pd.Series,
+    mape_floor: float = 1e-6,
+) -> pd.DataFrame:
+    frame = pd.DataFrame(
+        {
+            group_name: group_values,
+            "actual_generation_mwh": results["actual_generation_mwh"],
+            "predicted_generation_mwh": results["predicted_generation_mwh"],
+        }
+    )
+    frame = frame[np.isfinite(frame["actual_generation_mwh"]) & np.isfinite(frame["predicted_generation_mwh"])].copy()
+    if frame.empty:
+        return pd.DataFrame(columns=[group_name, "count", "mae", "rmse", "mape"])
+
+    summaries: list[dict[str, float | int | str]] = []
+    for group_value, group_frame in frame.groupby(group_name, dropna=False, sort=False):
+        metrics = regression_metrics(
+            group_frame["actual_generation_mwh"].to_numpy(),
+            group_frame["predicted_generation_mwh"].to_numpy(),
+            mape_floor=mape_floor,
+        )
+        summaries.append(
+            {
+                group_name: group_value,
+                "count": int(len(group_frame)),
+                "mae": metrics["mae"],
+                "rmse": metrics["rmse"],
+                "mape": metrics["mape"],
+            }
+        )
+
+    return pd.DataFrame(summaries)
+
+
+def write_error_summaries(results: pd.DataFrame, output_dir: Path) -> None:
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    if "region" in results.columns:
+        region_summary = _group_error_summary(results, "region", results["region"])
+        region_summary.to_csv(output_dir / "error_by_region.csv", index=False)
+
+    if "hour" in results.columns:
+        hour_values = results["hour"]
+    elif "datetime" in results.columns:
+        hour_values = pd.to_datetime(results["datetime"], errors="coerce").dt.hour
+    else:
+        hour_values = None
+
+    if hour_values is not None:
+        hour_summary = _group_error_summary(results, "hour", hour_values)
+        hour_summary.to_csv(output_dir / "error_by_hour.csv", index=False)
 
 
 def write_prediction_plots(results: pd.DataFrame, output_dir: Path, feature_importance: pd.DataFrame | None = None) -> None:
@@ -46,3 +106,5 @@ def write_prediction_plots(results: pd.DataFrame, output_dir: Path, feature_impo
         fig.tight_layout()
         fig.savefig(output_dir / "feature_importance.png")
         plt.close(fig)
+
+    write_error_summaries(results, output_dir)

@@ -1,6 +1,9 @@
-import numpy as np
+from pathlib import Path
 
-from src.evaluate import regression_metrics
+import numpy as np
+import pandas as pd
+
+from src.evaluate import regression_metrics, write_prediction_plots
 
 
 def test_regression_metrics_excludes_zero_actuals_from_mape():
@@ -10,3 +13,43 @@ def test_regression_metrics_excludes_zero_actuals_from_mape():
     assert round(metrics["mape"], 4) == 0.15
     assert "rmse" in metrics
     assert "r2" in metrics
+
+
+def test_regression_metrics_returns_nan_when_no_finite_pairs_remain():
+    metrics = regression_metrics(np.array([np.nan, np.inf]), np.array([1.0, 2.0]))
+
+    assert all(np.isnan(metrics[key]) for key in ("mae", "rmse", "r2", "mape"))
+
+
+def test_write_prediction_plots_writes_plots_and_error_summaries(tmp_path: Path):
+    results = pd.DataFrame(
+        {
+            "datetime": pd.to_datetime(
+                [
+                    "2026-07-01 00:00:00",
+                    "2026-07-01 01:00:00",
+                    "2026-07-01 02:00:00",
+                    "2026-07-01 03:00:00",
+                ]
+            ),
+            "region": ["north", "north", "south", "south"],
+            "actual_generation_mwh": [10.0, 0.0, 15.0, 20.0],
+            "predicted_generation_mwh": [11.0, 5.0, 12.0, 19.0],
+        }
+    )
+    feature_importance = pd.DataFrame({"feature": ["temp", "cloud_cover"], "importance": [0.8, 0.2]})
+
+    write_prediction_plots(results, tmp_path, feature_importance=feature_importance)
+
+    assert (tmp_path / "actual_vs_predicted.png").is_file()
+    assert (tmp_path / "feature_importance.png").is_file()
+    assert (tmp_path / "error_by_region.csv").is_file()
+    assert (tmp_path / "error_by_hour.csv").is_file()
+
+    region_summary = pd.read_csv(tmp_path / "error_by_region.csv")
+    hour_summary = pd.read_csv(tmp_path / "error_by_hour.csv")
+
+    assert set(region_summary.columns) == {"region", "count", "mae", "rmse", "mape"}
+    assert set(hour_summary.columns) == {"hour", "count", "mae", "rmse", "mape"}
+    assert sorted(region_summary["region"].tolist()) == ["north", "south"]
+    assert sorted(hour_summary["hour"].tolist()) == [0, 1, 2, 3]
