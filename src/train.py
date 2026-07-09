@@ -10,11 +10,10 @@ from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import HistGradientBoostingRegressor
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LinearRegression
-from sklearn.neighbors import KNeighborsRegressor
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import OneHotEncoder, StandardScaler
+from sklearn.preprocessing import OneHotEncoder
 
-from src.evaluate import regression_metrics, write_error_summaries, write_prediction_plots
+from src.evaluate import regression_metrics, write_prediction_plots
 from src.features import build_features, feature_columns, time_split
 from src.load_data import load_raw_sources
 from src.preprocess import build_model_frame
@@ -49,18 +48,6 @@ def make_preprocessor(features: list[str]) -> ColumnTransformer:
         transformers=[
             ("categorical", OneHotEncoder(handle_unknown="ignore"), categorical),
             ("numeric", Pipeline([("imputer", SimpleImputer(strategy="median", keep_empty_features=True))]), numeric),
-        ],
-        remainder="drop",
-    )
-
-
-def make_scaled_preprocessor(features: list[str]) -> ColumnTransformer:
-    categorical = [column for column in features if column in {"region", "source"}]
-    numeric = [column for column in features if column not in categorical]
-    return ColumnTransformer(
-        transformers=[
-            ("categorical", OneHotEncoder(handle_unknown="ignore"), categorical),
-            ("numeric", Pipeline([("imputer", SimpleImputer(strategy="median", keep_empty_features=True)), ("scale", StandardScaler())]), numeric),
         ],
         remainder="drop",
     )
@@ -167,62 +154,6 @@ def _fit_generation_baseline(
     return regression_metrics(y_eval, pred)
 
 
-def _sample_frame(frame: pd.DataFrame, max_rows: int) -> pd.DataFrame:
-    if len(frame) <= max_rows:
-        return frame.copy()
-    positions = np.linspace(0, len(frame) - 1, max_rows).round().astype(int)
-    return frame.iloc[np.unique(positions)].copy()
-
-
-def _fit_knn_generation_baseline(
-    train: pd.DataFrame,
-    val: pd.DataFrame,
-    test: pd.DataFrame,
-    features: list[str],
-    output_dir: Path | None = None,
-    max_train_rows: int = 5000,
-    max_eval_rows: int = 5000,
-) -> tuple[Pipeline | None, dict]:
-    fit_frame = _sample_frame(_resolve_fit_frame(train, val, test), max_train_rows)
-    eval_frame = _sample_frame(_resolve_eval_frame(test, val, fit_frame), max_eval_rows)
-    x_fit, y_fit = prepare_xy(fit_frame, features, "generation_mwh")
-    x_eval, y_eval = prepare_xy(eval_frame, features, "generation_mwh")
-    if x_fit.empty or x_eval.empty:
-        nan = float("nan")
-        return None, {
-            "generation_metrics": {"mae": nan, "rmse": nan, "r2": nan, "mape": nan},
-            "train_rows": int(len(x_fit)),
-            "eval_rows": int(len(x_eval)),
-            "n_neighbors": 0,
-        }
-
-    n_neighbors = min(5, len(x_fit))
-    baseline = Pipeline(
-        [
-            ("preprocess", make_scaled_preprocessor(features)),
-            ("model", KNeighborsRegressor(n_neighbors=n_neighbors, weights="distance")),
-        ]
-    )
-    baseline.fit(x_fit, y_fit)
-    pred = np.clip(baseline.predict(x_eval), 0, None)
-
-    if output_dir is not None:
-        result_columns = [column for column in ["datetime", "source", "region", "hour", "capacity_mw"] if column in eval_frame.columns]
-        results = eval_frame.loc[x_eval.index, result_columns].copy()
-        results["actual_generation_mwh"] = y_eval.to_numpy()
-        results["predicted_generation_mwh"] = pred
-        output_dir.mkdir(parents=True, exist_ok=True)
-        results.to_csv(output_dir / "knn_test_predictions.csv", index=False)
-        write_error_summaries(results, output_dir, prefix="knn_")
-
-    return baseline, {
-        "generation_metrics": regression_metrics(y_eval, pred),
-        "train_rows": int(len(x_fit)),
-        "eval_rows": int(len(x_eval)),
-        "n_neighbors": int(n_neighbors),
-    }
-
-
 def _production_features(df: pd.DataFrame, target: str) -> list[str]:
     features = feature_columns(df, target=target)
     excluded = set(_TARGET_HISTORY_FEATURES)
@@ -276,7 +207,6 @@ def train_all(root: Path = Path(".")) -> dict:
         generation_estimator,
         (0, None),
     )
-    knn_model, knn_metrics = _fit_knn_generation_baseline(train, val, test, generation_features, output_dir=outputs_dir)
 
     result_columns = [column for column in ["datetime", "source", "region", "hour", "capacity_mw"] if column in util_eval_frame.columns]
     results = util_eval_frame[result_columns].copy()
@@ -303,7 +233,6 @@ def train_all(root: Path = Path(".")) -> dict:
             "generation_metrics": regression_metrics(y_gen_eval, pred_gen_direct),
         },
         "linear_generation_baseline": _fit_generation_baseline(train, val, test, generation_features),
-        "knn_generation_baseline": knn_metrics,
     }
     (outputs_dir / "metrics.json").write_text(
         json.dumps(metrics, ensure_ascii=False, indent=2),
@@ -333,16 +262,6 @@ def train_all(root: Path = Path(".")) -> dict:
         },
         models_dir / "solarcast_generation_model.pkl",
     )
-    if knn_model is not None:
-        joblib.dump(
-            {
-                "model": knn_model,
-                "features": generation_features,
-                "target": "generation_mwh",
-                "estimator": "knn",
-            },
-            models_dir / "solarcast_knn_generation_model.pkl",
-        )
 
     return metrics
 

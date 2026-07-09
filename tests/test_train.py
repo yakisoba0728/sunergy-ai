@@ -124,12 +124,18 @@ def test_train_all_uses_time_split_and_excludes_target_null_rows(tmp_path, monke
 
     assert metrics["project"] == "SolarCast AI"
     assert metrics["estimator"] == "fake_estimator"
-    assert "generation_metrics" in metrics["knn_generation_baseline"]
-    assert metrics["knn_generation_baseline"]["n_neighbors"] > 0
+    assert set(metrics) == {
+        "project",
+        "estimator",
+        "rows",
+        "utilization_model",
+        "direct_generation_model",
+        "linear_generation_baseline",
+    }
     assert len(split_calls) == 2
     assert split_calls[0]["datetime"].tolist() == list(base.loc[[0, 1, 2, 3, 4, 5, 6], "datetime"])
     assert split_calls[1]["datetime"].tolist() == list(base.loc[[0, 2, 3, 4, 5], "datetime"])
-    assert len(prepare_calls) == 8
+    assert len(prepare_calls) == 6
     assert prepare_calls[0]["target"] == "utilization"
     assert prepare_calls[0]["datetimes"] == list(base.loc[[0, 2], "datetime"])
     assert prepare_calls[1]["target"] == "utilization"
@@ -142,10 +148,6 @@ def test_train_all_uses_time_split_and_excludes_target_null_rows(tmp_path, monke
     assert prepare_calls[4]["datetimes"] == list(base.loc[[0, 1, 2], "datetime"])
     assert prepare_calls[5]["target"] == "generation_mwh"
     assert prepare_calls[5]["datetimes"] == list(base.loc[[5, 6], "datetime"])
-    assert prepare_calls[6]["target"] == "generation_mwh"
-    assert prepare_calls[6]["datetimes"] == list(base.loc[[0, 1, 2], "datetime"])
-    assert prepare_calls[7]["target"] == "generation_mwh"
-    assert prepare_calls[7]["datetimes"] == list(base.loc[[5, 6], "datetime"])
     assert pipelines[0].fit_records[0][1].notna().all()
     assert pipelines[1].fit_records[0][1].notna().all()
     assert np.allclose(
@@ -154,15 +156,11 @@ def test_train_all_uses_time_split_and_excludes_target_null_rows(tmp_path, monke
     )
     assert (tmp_path / "models" / "solarcast_utilization_model.pkl").is_file()
     assert (tmp_path / "models" / "solarcast_generation_model.pkl").is_file()
-    assert (tmp_path / "models" / "solarcast_knn_generation_model.pkl").is_file()
     assert (tmp_path / "outputs" / "metrics.json").is_file()
     assert (tmp_path / "outputs" / "test_predictions.csv").is_file()
-    assert (tmp_path / "outputs" / "knn_test_predictions.csv").is_file()
     assert (tmp_path / "outputs" / "figures" / "actual_vs_predicted.png").is_file()
     assert (tmp_path / "outputs" / "error_by_region.csv").is_file()
     assert (tmp_path / "outputs" / "error_by_hour.csv").is_file()
-    assert (tmp_path / "outputs" / "knn_error_by_region.csv").is_file()
-    assert (tmp_path / "outputs" / "knn_error_by_hour.csv").is_file()
 
 
 def test_train_all_excludes_target_history_features_from_serialized_bundles(tmp_path, monkeypatch):
@@ -207,11 +205,8 @@ def test_train_all_excludes_target_history_features_from_serialized_bundles(tmp_
 
     utilization_features = dumped_payloads["solarcast_utilization_model.pkl"]["features"]
     generation_features = dumped_payloads["solarcast_generation_model.pkl"]["features"]
-    knn_features = dumped_payloads["solarcast_knn_generation_model.pkl"]["features"]
 
     assert "lag_1_generation_mwh" not in utilization_features
     assert "rolling_24_generation_mwh" not in utilization_features
     assert "lag_1_generation_mwh" not in generation_features
     assert "rolling_24_generation_mwh" not in generation_features
-    assert "lag_1_generation_mwh" not in knn_features
-    assert "rolling_24_generation_mwh" not in knn_features

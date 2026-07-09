@@ -38,7 +38,6 @@ GRID = "#e5e7eb"
 
 def _resolve_bundle() -> tuple[dict, Path]:
     candidates = [
-        ROOT / "models" / "solarcast_knn_generation_model.pkl",
         ROOT / "models" / "solarcast_utilization_model.pkl",
         ROOT / "models" / "solarcast_generation_model.pkl",
     ]
@@ -81,14 +80,14 @@ def _load_metrics() -> dict:
 
 def _metrics_frame(metrics: dict) -> pd.DataFrame:
     rows = []
-    knn = metrics.get("knn_generation_baseline", {}).get("generation_metrics", {})
-    if knn:
+    values = metrics.get("utilization_model", {}).get("generation_metrics", {})
+    if values:
         rows.append(
             {
-                "model": "KNN",
-                "MAE": knn.get("mae"),
-                "RMSE": knn.get("rmse"),
-                "R2": knn.get("r2"),
+                "model": "기존 모델",
+                "MAE": values.get("mae"),
+                "RMSE": values.get("rmse"),
+                "R2": values.get("r2"),
             }
         )
     return pd.DataFrame(rows)
@@ -106,38 +105,33 @@ def _render_metric_charts() -> None:
     metrics = _load_metrics()
     metric_frame = _metrics_frame(metrics)
     if metric_frame.empty:
-        st.info("outputs/metrics.json에 KNN 결과가 없습니다.")
+        st.info("outputs/metrics.json에 기존 모델 결과가 없습니다.")
         return
 
-    knn_summary = metrics.get("knn_generation_baseline", {})
-    generation_metrics = knn_summary.get("generation_metrics", {})
+    generation_metrics = metrics.get("utilization_model", {}).get("generation_metrics", {})
     score_cols = st.columns(3)
-    score_cols[0].metric("KNN MAE", f"{generation_metrics.get('mae', float('nan')):.2f}")
-    score_cols[1].metric("KNN RMSE", f"{generation_metrics.get('rmse', float('nan')):.2f}")
-    score_cols[2].metric("KNN R2", f"{generation_metrics.get('r2', float('nan')):.3f}")
-    st.caption(
-        f"KNN 샘플: 학습 {knn_summary.get('train_rows', 0):,}행 · "
-        f"평가 {knn_summary.get('eval_rows', 0):,}행 · k={knn_summary.get('n_neighbors', 0)}"
-    )
+    score_cols[0].metric("MAE", f"{generation_metrics.get('mae', float('nan')):.2f}")
+    score_cols[1].metric("RMSE", f"{generation_metrics.get('rmse', float('nan')):.2f}")
+    score_cols[2].metric("R2", f"{generation_metrics.get('r2', float('nan')):.3f}")
 
-    st.subheader("KNN 성능")
+    st.subheader("기존 모델 성능")
     _render_model_comparison(metric_frame)
 
-    hour_errors = _load_table("outputs/knn_error_by_hour.csv")
+    hour_errors = _load_table("outputs/error_by_hour.csv")
     if not hour_errors.empty:
-        st.subheader("KNN 시간대별 오차")
+        st.subheader("시간대별 오차")
         hour_errors = hour_errors.sort_values("hour")
         _render_hour_errors(hour_errors)
 
-    region_errors = _load_table("outputs/knn_error_by_region.csv")
+    region_errors = _load_table("outputs/error_by_region.csv")
     if not region_errors.empty:
-        st.subheader("KNN 지역별 오차")
+        st.subheader("지역별 오차")
         top_regions = region_errors.sort_values("mae", ascending=False).head(12)
         _render_region_errors(top_regions)
 
-    predictions = _load_table("outputs/knn_test_predictions.csv")
+    predictions = _load_table("outputs/test_predictions.csv")
     if not predictions.empty:
-        st.subheader("KNN 실제값과 예측값")
+        st.subheader("실제값과 예측값")
         sample = predictions.sort_values("datetime").tail(240).copy()
         sample["datetime"] = pd.to_datetime(sample["datetime"], errors="coerce")
         _render_prediction_lines(sample)

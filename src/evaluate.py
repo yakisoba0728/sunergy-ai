@@ -64,12 +64,12 @@ def _group_error_summary(
     return pd.DataFrame(summaries)
 
 
-def write_error_summaries(results: pd.DataFrame, output_dir: Path, prefix: str = "") -> None:
+def write_error_summaries(results: pd.DataFrame, output_dir: Path) -> None:
     output_dir.mkdir(parents=True, exist_ok=True)
 
     if "region" in results.columns:
         region_summary = _group_error_summary(results, "region", results["region"])
-        region_summary.to_csv(output_dir / f"{prefix}error_by_region.csv", index=False)
+        region_summary.to_csv(output_dir / "error_by_region.csv", index=False)
 
     if "hour" in results.columns:
         hour_values = results["hour"]
@@ -80,7 +80,7 @@ def write_error_summaries(results: pd.DataFrame, output_dir: Path, prefix: str =
 
     if hour_values is not None:
         hour_summary = _group_error_summary(results, "hour", hour_values)
-        hour_summary.to_csv(output_dir / f"{prefix}error_by_hour.csv", index=False)
+        hour_summary.to_csv(output_dir / "error_by_hour.csv", index=False)
 
 
 def write_prediction_plots(
