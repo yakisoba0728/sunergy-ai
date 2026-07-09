@@ -83,3 +83,20 @@ def test_build_model_frame_drops_missing_generation_but_keeps_missing_utilizatio
     assert result.loc[0, "datetime"] == pd.Timestamp("2024-01-01 11:00:00")
     assert result.loc[0, "generation_mwh"] == 15.0
     assert pd.isna(result.loc[0, "utilization"])
+
+
+def test_build_model_frame_drops_negative_generation_rows():
+    raw = pd.DataFrame(
+        {
+            "시도명": ["제주", "제주"],
+            "발전일자": ["2024-01-01 10:00", "2024-01-01 11:00"],
+            "설비용량(MW)": [100.0, 100.0],
+            "발전량(MWh)": [-1.0, 12.0],
+        }
+    )
+
+    result = build_model_frame({"national_training": raw})
+
+    assert len(result) == 1
+    assert result.loc[0, "datetime"] == pd.Timestamp("2024-01-01 11:00:00")
+    assert result.loc[0, "generation_mwh"] == 12.0

@@ -144,6 +144,7 @@ def build_model_frame(sources: dict[str, pd.DataFrame]) -> pd.DataFrame:
         .sort_values(["source", "region", "datetime"])
         .reset_index(drop=True)
     )
+    combined.loc[combined["generation_mwh"] < 0, "generation_mwh"] = np.nan
     combined = combined.dropna(subset=["generation_mwh"]).reset_index(drop=True)
     valid_capacity = combined["capacity_mw"] > 0
     combined["utilization"] = np.where(
@@ -151,6 +152,5 @@ def build_model_frame(sources: dict[str, pd.DataFrame]) -> pd.DataFrame:
         combined["generation_mwh"] / combined["capacity_mw"],
         np.nan,
     )
-    combined.loc[combined["generation_mwh"] < 0, "generation_mwh"] = np.nan
     combined.loc[combined["utilization"] < 0, "utilization"] = np.nan
     return combined
