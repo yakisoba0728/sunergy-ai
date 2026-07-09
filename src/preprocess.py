@@ -1,3 +1,6 @@
+import pandas as pd
+
+
 REGION_NORMALIZATION = {
     "강원": "강원도",
     "경기": "경기도",
@@ -20,7 +23,7 @@ REGION_NORMALIZATION = {
 
 
 def normalize_region(value):
-    if value is None:
+    if pd.isna(value):
         return value
     text = str(value).strip()
     return REGION_NORMALIZATION.get(text, text)
