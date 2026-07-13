@@ -1,0 +1,6 @@
+dataset_id,title,rows,columns,date_min,date_max,unique_regions,unique_fuels,generation_sum,generation_zero_rate,exact_duplicate_rows,key_duplicate_rows,notes
+gwangju_ml,Gwangju solar ML training,32084,29,2017-01-01 08:00:00,2023-11-30 18:00:00,,,431006.734367,0.0,0,0,Point/site-level Gwangju ML training data. Generation unit is not explicit in the file.
+jeju_status,Jeju weather and solar generation status,55848,10,2018-01-01 00:00:00,2024-05-31 23:00:00,1.0,,2126601.0891899997,0.15697965907463113,0,0,"Jeju hourly weather, capacity, and generation status through 2024-05."
+jeju_training,Jeju solar generation prediction training,52248,16,2019-01-01 00:00:00,2024-12-31 23:00:00,1.0,,2293964.67533,0.10052059408972593,0,0,Jeju hourly ML training data through 2024-12.
+national_training,National solar generation prediction training,806408,15,2020-01-01 00:00:00,2024-12-31 23:00:00,17.0,,45069736.351679996,0.2124507693376058,14032,66976,Regional hourly solar prediction training data through 2024-12.
+kpx_2025,KPX regional hourly solar and wind generation,166440,5,2025-01-01 00:00:00,2025-12-31 23:00:00,18.0,2.0,16168725.680135,0.17745133381398703,0,0,KPX 2025 hourly traded generation by region and fuel. 거래시간 is treated as hour-ending 1-24.
