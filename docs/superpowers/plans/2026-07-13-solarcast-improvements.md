@@ -1635,12 +1635,12 @@ git commit -m "SolarCast AI 데모 24시간 곡선과 지표 카드 개선"
 
 **Files:** none created; verification only.
 
-- [ ] **Step 1: Full suite and compile pass**
+- [x] **Step 1: Full suite and compile pass**
 
 Run: `python3 -m pytest tests -q && python3 -m py_compile src/*.py app/streamlit_app.py`
 Expected: all tests PASS, no compile output.
 
-- [ ] **Step 2: Launch the demo and verify in a browser**
+- [x] **Step 2: Launch the demo and verify in a browser**
 
 Run: `streamlit run app/streamlit_app.py --server.headless true` (background), then open `http://localhost:8501`.
 
@@ -1651,7 +1651,7 @@ Checklist to verify visually:
 - Both tabs show the model metadata caption (버전/학습일/데이터 기간).
 - Interactions feel fast after first load (bundle cached).
 
-- [ ] **Step 3: Stop the demo server and report**
+- [x] **Step 3: Stop the demo server and report**
 
 Stop the background streamlit process. Report the before/after metrics table and any deviations from the plan.
 
