@@ -145,3 +145,28 @@ def test_load_model_bundle_reads_joblib_bundle(tmp_path: Path):
     loaded = load_model_bundle(model_path)
 
     assert loaded == bundle
+
+
+def test_predict_generation_builds_solar_geometry_for_manual_rows():
+    class ElevationSignModel:
+        def predict(self, rows):
+            return (rows["solar_elevation"] > 0).astype(float).to_numpy()
+
+    bundle = {
+        "model": ElevationSignModel(),
+        "features": ["source", "region", "solar_elevation"],
+        "target": "generation_mwh",
+        "estimator": "test",
+    }
+    rows = pd.DataFrame(
+        {
+            "datetime": [pd.Timestamp("2024-06-01 13:00:00"), pd.Timestamp("2024-06-01 01:00:00")],
+            "source": ["manual", "manual"],
+            "region": ["제주특별자치도", "제주특별자치도"],
+            "capacity_mw": [50.0, 50.0],
+        }
+    )
+
+    result = predict_generation(bundle, rows)
+
+    assert list(result["predicted_generation_mwh"]) == [1.0, 0.0]

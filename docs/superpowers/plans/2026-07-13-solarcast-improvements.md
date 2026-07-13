@@ -51,7 +51,7 @@
 - Produces: `build_features` output gains `solar_elevation` and `extraterrestrial_radiation` columns.
 - Consumes: nothing new.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 Append to `tests/test_features.py`:
 
@@ -110,12 +110,12 @@ def test_build_features_adds_solar_geometry_columns():
     assert pd.notna(unknown_region["solar_elevation"])
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `python3 -m pytest tests/test_features.py -v`
 Expected: FAIL with `ImportError: cannot import name 'solar_elevation_deg'`.
 
-- [ ] **Step 3: Implement solar geometry in `src/features.py`**
+- [x] **Step 3: Implement solar geometry in `src/features.py`**
 
 Add after the imports (module constants above `EXCLUDED_FEATURE_COLUMNS`):
 
@@ -198,12 +198,12 @@ In `build_features`, after the `cos_dayofyear` line and before the lag-feature `
     result["extraterrestrial_radiation"] = extraterrestrial_radiation(dt, result["solar_elevation"])
 ```
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `python3 -m pytest tests/test_features.py -v`
 Expected: PASS (all, including the 6 pre-existing tests).
 
-- [ ] **Step 5: Write the failing predict-integration test**
+- [x] **Step 5: Write the failing predict-integration test**
 
 Append to `tests/test_predict.py`:
 
@@ -233,12 +233,12 @@ def test_predict_generation_builds_solar_geometry_for_manual_rows():
     assert list(result["predicted_generation_mwh"]) == [1.0, 0.0]
 ```
 
-- [ ] **Step 6: Run test to verify it fails**
+- [x] **Step 6: Run test to verify it fails**
 
 Run: `python3 -m pytest tests/test_predict.py::test_predict_generation_builds_solar_geometry_for_manual_rows -v`
 Expected: FAIL — predictions come back `[0.0, 0.0]` instead of `[1.0, 0.0]`, because `solar_elevation` is not yet in `_ENGINEERED_FEATURE_COLUMNS`, so the feature build is not triggered and the column is filled with NaN.
 
-- [ ] **Step 7: Register the new engineered columns in `src/predict.py`**
+- [x] **Step 7: Register the new engineered columns in `src/predict.py`**
 
 In `_ENGINEERED_FEATURE_COLUMNS`, add two entries after `"cos_dayofyear",`:
 
@@ -247,12 +247,12 @@ In `_ENGINEERED_FEATURE_COLUMNS`, add two entries after `"cos_dayofyear",`:
     "extraterrestrial_radiation",
 ```
 
-- [ ] **Step 8: Run the full suite**
+- [x] **Step 8: Run the full suite**
 
 Run: `python3 -m pytest tests -q`
 Expected: all PASS.
 
-- [ ] **Step 9: Commit**
+- [x] **Step 9: Commit**
 
 ```bash
 git add src/features.py src/predict.py tests/test_features.py tests/test_predict.py

@@ -25,6 +25,8 @@ _ENGINEERED_FEATURE_COLUMNS = {
     "cos_hour",
     "sin_dayofyear",
     "cos_dayofyear",
+    "solar_elevation",
+    "extraterrestrial_radiation",
     "lag_1_generation_mwh",
     "rolling_24_generation_mwh",
 }

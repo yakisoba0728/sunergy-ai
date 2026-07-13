@@ -153,3 +153,57 @@ def test_feature_columns_excludes_targets_and_datetime():
     assert "generation_mwh" not in columns
     assert "utilization" not in columns
     assert "capacity_mw" in columns
+
+
+from src.features import DEFAULT_COORDINATES, REGION_COORDINATES, extraterrestrial_radiation, solar_elevation_deg
+
+
+def test_solar_elevation_peaks_midday_and_negative_at_night():
+    jeju_lat, jeju_lon = REGION_COORDINATES["제주특별자치도"]
+    times = pd.Series(pd.to_datetime(["2024-06-01 01:00", "2024-06-01 09:00", "2024-06-01 13:00"]))
+
+    elevation = solar_elevation_deg(jeju_lat, jeju_lon, times)
+
+    assert elevation.iloc[0] < 0
+    assert 0 < elevation.iloc[1] < elevation.iloc[2]
+    assert elevation.iloc[2] > 60
+
+
+def test_solar_elevation_is_nan_for_missing_datetime():
+    elevation = solar_elevation_deg(33.43, 126.55, pd.Series(pd.to_datetime([pd.NaT])))
+
+    assert pd.isna(elevation.iloc[0])
+
+
+def test_extraterrestrial_radiation_zero_at_night_positive_at_noon():
+    times = pd.Series(pd.to_datetime(["2024-06-01 01:00", "2024-06-01 13:00"]))
+    elevation = solar_elevation_deg(33.43, 126.55, times)
+
+    radiation = extraterrestrial_radiation(times, elevation)
+
+    assert radiation.iloc[0] == 0.0
+    assert radiation.iloc[1] > 800
+
+
+def test_build_features_adds_solar_geometry_columns():
+    frame = pd.DataFrame(
+        {
+            "source": ["manual", "manual", "manual"],
+            "region": ["제주특별자치도", "제주특별자치도", "달나라"],
+            "datetime": pd.to_datetime(["2024-06-01 03:00", "2024-06-01 13:00", "2024-06-01 13:00"]),
+            "capacity_mw": [100.0, 100.0, 100.0],
+            "generation_mwh": [0.0, 50.0, 50.0],
+            "utilization": [0.0, 0.5, 0.5],
+        }
+    )
+
+    result = build_features(frame)
+
+    night = result[result["hour"] == 3].iloc[0]
+    day = result[(result["hour"] == 13) & (result["region"] == "제주특별자치도")].iloc[0]
+    unknown_region = result[result["region"] == "달나라"].iloc[0]
+    assert night["solar_elevation"] < 0
+    assert night["extraterrestrial_radiation"] == 0.0
+    assert day["solar_elevation"] > 60
+    assert day["extraterrestrial_radiation"] > 800
+    assert pd.notna(unknown_region["solar_elevation"])
