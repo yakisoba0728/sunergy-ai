@@ -170,3 +170,101 @@ def test_predict_generation_builds_solar_geometry_for_manual_rows():
     result = predict_generation(bundle, rows)
 
     assert list(result["predicted_generation_mwh"]) == [1.0, 0.0]
+
+
+def _fitted_region_bundle() -> dict:
+    from sklearn.linear_model import LinearRegression
+
+    from src.train import make_pipeline
+
+    features = ["region", "source", "capacity_mw"]
+    train_frame = pd.DataFrame(
+        {
+            "region": ["제주특별자치도", "전라남도"],
+            "source": ["national_training", "national_training"],
+            "capacity_mw": [100.0, 200.0],
+        }
+    )
+    model = make_pipeline(features, LinearRegression())
+    model.fit(train_frame[features], pd.Series([0.1, 0.2]))
+    return {"model": model, "features": features, "target": "utilization", "estimator": "test"}
+
+
+def test_validate_rows_returns_empty_for_clean_input():
+    from src.predict import validate_rows
+
+    bundle = _fitted_region_bundle()
+    rows = pd.DataFrame(
+        {
+            "region": ["제주특별자치도"],
+            "source": ["manual"],
+            "capacity_mw": [100.0],
+            "humidity": [55.0],
+            "cloud_cover": [3.0],
+            "rainfall": [0.0],
+            "wind_speed": [2.0],
+        }
+    )
+
+    assert validate_rows(bundle, rows) == []
+
+
+def test_validate_rows_flags_out_of_range_weather():
+    from src.predict import validate_rows
+
+    bundle = _fitted_region_bundle()
+    rows = pd.DataFrame(
+        {
+            "region": ["제주특별자치도"],
+            "source": ["manual"],
+            "capacity_mw": [100.0],
+            "humidity": [150.0],
+            "cloud_cover": [12.0],
+        }
+    )
+
+    warnings = validate_rows(bundle, rows)
+
+    assert any("습도" in warning for warning in warnings)
+    assert any("전운량" in warning for warning in warnings)
+
+
+def test_validate_rows_flags_unknown_region():
+    from src.predict import validate_rows
+
+    bundle = _fitted_region_bundle()
+    rows = pd.DataFrame({"region": ["서울특별시"], "source": ["manual"], "capacity_mw": [100.0]})
+
+    warnings = validate_rows(bundle, rows)
+
+    assert any("서울특별시" in warning for warning in warnings)
+
+
+def test_validate_rows_flags_missing_feature_columns():
+    from src.predict import validate_rows
+
+    bundle = {
+        "model": ConstantModel(0.25),
+        "features": ["capacity_mw", "temperature"],
+        "target": "utilization",
+        "estimator": "test",
+    }
+    rows = pd.DataFrame({"capacity_mw": [100.0]})
+
+    warnings = validate_rows(bundle, rows)
+
+    assert any("temperature" in warning for warning in warnings)
+
+
+def test_validate_rows_skips_region_check_for_models_without_encoder():
+    from src.predict import validate_rows
+
+    bundle = {
+        "model": ConstantModel(0.25),
+        "features": ["capacity_mw"],
+        "target": "utilization",
+        "estimator": "test",
+    }
+    rows = pd.DataFrame({"region": ["화성"], "capacity_mw": [100.0]})
+
+    assert validate_rows(bundle, rows) == []

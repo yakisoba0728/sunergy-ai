@@ -929,7 +929,7 @@ git commit -m "SolarCast AI 모델 메타데이터와 주간 지표 기록"
 - `predict_generation` unchanged.
 - Consumes: `_ENGINEERED_FEATURE_COLUMNS` (Task 1 version).
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 Append to `tests/test_predict.py`:
 
@@ -1032,12 +1032,12 @@ def test_validate_rows_skips_region_check_for_models_without_encoder():
     assert validate_rows(bundle, rows) == []
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `python3 -m pytest tests/test_predict.py -v`
 Expected: new tests FAIL with `ImportError: cannot import name 'validate_rows'`; pre-existing tests PASS.
 
-- [ ] **Step 3: Implement validation in `src/predict.py`**
+- [x] **Step 3: Implement validation in `src/predict.py`**
 
 Add after `_ENGINEERED_FEATURE_COLUMNS`:
 
@@ -1096,12 +1096,12 @@ def validate_rows(bundle: dict, rows: pd.DataFrame) -> list[str]:
     return warnings
 ```
 
-- [ ] **Step 4: Run the full suite**
+- [x] **Step 4: Run the full suite**
 
 Run: `python3 -m pytest tests -q`
 Expected: all PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/predict.py tests/test_predict.py

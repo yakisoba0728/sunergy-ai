@@ -31,6 +31,59 @@ _ENGINEERED_FEATURE_COLUMNS = {
     "rolling_24_generation_mwh",
 }
 
+_RANGE_CHECKS: tuple[tuple[str, float, float | None, str], ...] = (
+    ("humidity", 0.0, 100.0, "습도"),
+    ("cloud_cover", 0.0, 10.0, "전운량"),
+    ("rainfall", 0.0, None, "강수량"),
+    ("wind_speed", 0.0, None, "풍속"),
+)
+
+
+def _trained_regions(bundle: dict) -> set[str] | None:
+    model = bundle.get("model")
+    named_steps = getattr(model, "named_steps", None)
+    if not named_steps or "preprocess" not in named_steps:
+        return None
+    preprocess = named_steps["preprocess"]
+    try:
+        encoder = preprocess.named_transformers_["categorical"]
+        categorical_columns = list(preprocess.transformers_[0][2])
+        region_index = categorical_columns.index("region")
+        return set(encoder.categories_[region_index])
+    except (AttributeError, KeyError, ValueError, IndexError):
+        return None
+
+
+def validate_rows(bundle: dict, rows: pd.DataFrame) -> list[str]:
+    warnings: list[str] = []
+    for column, lower, upper, label in _RANGE_CHECKS:
+        if column not in rows.columns:
+            continue
+        values = pd.to_numeric(rows[column], errors="coerce")
+        out_of_range = values < lower if upper is None else (values < lower) | (values > upper)
+        if out_of_range.fillna(False).any():
+            bounds = f"{lower:g} 이상" if upper is None else f"{lower:g}~{upper:g}"
+            warnings.append(
+                f"{label}({column}) 값이 유효 범위({bounds})를 벗어났습니다. 예측 정확도가 낮아질 수 있습니다."
+            )
+    trained_regions = _trained_regions(bundle)
+    if trained_regions is not None and "region" in rows.columns:
+        unknown = sorted(set(rows["region"].dropna()) - trained_regions)
+        if unknown:
+            warnings.append(
+                f"학습 데이터에 없던 지역입니다: {', '.join(unknown)}. 지역 특성이 반영되지 않은 평균적인 예측이 됩니다."
+            )
+    missing = [
+        feature
+        for feature in bundle.get("features", [])
+        if feature not in _ENGINEERED_FEATURE_COLUMNS and feature not in rows.columns
+    ]
+    if missing:
+        warnings.append(
+            f"입력에 없는 값: {', '.join(missing)}. 학습 데이터 중앙값으로 대치되어 정확도가 낮아질 수 있습니다."
+        )
+    return warnings
+
 
 def load_model_bundle(path: Path) -> dict:
     return joblib.load(Path(path))
