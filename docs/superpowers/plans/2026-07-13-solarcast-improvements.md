@@ -755,7 +755,7 @@ git commit -m "SolarCast AI 검증셋 후보 선택 도입"
 - Produces: `_build_metadata(frame: pd.DataFrame, info: dict, test_metrics: dict) -> dict` with keys `model_version`, `trained_at`, `data_start`, `data_end`, `training_rows`, `estimator`, `params`, `test_metrics`.
 - Produces: `metrics.json` gains `utilization_model.daytime_generation_metrics` and `utilization_model.service_metrics`; both saved bundles gain a `"metadata"` dict.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Append to `tests/test_train.py`:
 
@@ -829,12 +829,12 @@ def test_train_all_writes_service_metrics_and_bundle_metadata(tmp_path, monkeypa
         assert metadata["data_end"] == str(base["datetime"].max())
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `python3 -m pytest tests/test_train.py::test_train_all_writes_service_metrics_and_bundle_metadata -v`
 Expected: FAIL with `KeyError: 'daytime_generation_metrics'`.
 
-- [ ] **Step 3: Implement metadata and extended metrics in `src/train.py`**
+- [x] **Step 3: Implement metadata and extended metrics in `src/train.py`**
 
 Add to the imports at the top:
 
@@ -903,12 +903,12 @@ After the `metrics` dict is defined and before `(outputs_dir / "metrics.json").w
 
 Add `"metadata": utilization_metadata,` to the utilization `joblib.dump` payload and `"metadata": generation_metadata,` to the generation payload (each after the `"params"` key added in Task 3).
 
-- [ ] **Step 4: Run the full suite**
+- [x] **Step 4: Run the full suite**
 
 Run: `python3 -m pytest tests -q`
 Expected: all PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/train.py tests/test_train.py

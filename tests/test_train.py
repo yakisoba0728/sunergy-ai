@@ -255,3 +255,72 @@ def test_train_all_excludes_target_history_features_from_serialized_bundles(tmp_
     assert "rolling_24_generation_mwh" not in utilization_features
     assert "lag_1_generation_mwh" not in generation_features
     assert "rolling_24_generation_mwh" not in generation_features
+
+
+def test_train_all_writes_service_metrics_and_bundle_metadata(tmp_path, monkeypatch):
+    base = pd.DataFrame(
+        {
+            "source": ["national_training"] * 8,
+            "region": ["제주특별자치도"] * 8,
+            "datetime": pd.date_range("2024-01-01 00:00", periods=8, freq="h"),
+            "capacity_mw": [100.0] * 8,
+            "generation_mwh": [10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0],
+            "utilization": [0.10, 0.11, 0.12, 0.13, 0.14, 0.15, 0.16, 0.17],
+            "hour": list(range(8)),
+            "solar_elevation": [-10.0, -5.0, 5.0, 15.0, 25.0, 35.0, 30.0, 20.0],
+        }
+    )
+
+    monkeypatch.setattr("src.train.load_raw_sources", lambda root: {"national_training": pd.DataFrame({"raw": [1]})})
+    monkeypatch.setattr("src.train.build_model_frame", lambda sources: base.copy())
+    monkeypatch.setattr("src.train.build_features", lambda frame: frame.copy())
+    monkeypatch.setattr("src.train._estimator_family", lambda: "fake_estimator")
+    monkeypatch.setattr("src.train.CANDIDATE_PARAMS", {"fake_estimator": [{"value": 0.12}]})
+    monkeypatch.setattr(
+        "src.train.make_estimator",
+        lambda random_state=42, params=None: ("fake_estimator", (params or {"value": 0.12})["value"]),
+    )
+    monkeypatch.setattr("src.train._feature_importance", lambda model: pd.DataFrame())
+
+    class FakePipeline:
+        def __init__(self, prediction_value: float):
+            self.prediction_value = prediction_value
+
+        def fit(self, x, y):
+            return self
+
+        def predict(self, x):
+            return np.full(len(x), self.prediction_value, dtype=float)
+
+    monkeypatch.setattr("src.train.make_pipeline", lambda features, estimator: FakePipeline(float(estimator)))
+
+    dumped_payloads: dict[str, dict] = {}
+
+    def capture_dump(payload, destination):
+        dumped_payloads[Path(destination).name] = payload
+        Path(destination).write_text("stub", encoding="utf-8")
+
+    monkeypatch.setattr("src.train.joblib.dump", capture_dump)
+
+    metrics = train_all(tmp_path)
+
+    utilization_block = metrics["utilization_model"]
+    assert "daytime_generation_metrics" in utilization_block
+    assert "service_metrics" in utilization_block
+    assert utilization_block["service_metrics"]["daytime_rows"] >= 1
+
+    for name in ("solarcast_utilization_model.pkl", "solarcast_generation_model.pkl"):
+        metadata = dumped_payloads[name]["metadata"]
+        assert set(metadata) == {
+            "model_version",
+            "trained_at",
+            "data_start",
+            "data_end",
+            "training_rows",
+            "estimator",
+            "params",
+            "test_metrics",
+        }
+        assert metadata["estimator"] == "fake_estimator"
+        assert metadata["data_start"] == str(base["datetime"].min())
+        assert metadata["data_end"] == str(base["datetime"].max())

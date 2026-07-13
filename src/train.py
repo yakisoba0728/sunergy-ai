@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 
 import joblib
@@ -13,7 +14,7 @@ from sklearn.linear_model import LinearRegression
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder
 
-from src.evaluate import regression_metrics, write_prediction_plots
+from src.evaluate import regression_metrics, service_metrics, write_prediction_plots
 from src.features import build_features, feature_columns, time_split
 from src.load_data import load_raw_sources
 from src.preprocess import build_model_frame
@@ -199,6 +200,20 @@ def _production_features(df: pd.DataFrame, target: str) -> list[str]:
     return [column for column in features if column not in excluded]
 
 
+def _build_metadata(frame: pd.DataFrame, info: dict, test_metrics: dict) -> dict:
+    trained_at = datetime.now(timezone.utc)
+    return {
+        "model_version": trained_at.strftime("%Y%m%d%H%M%S"),
+        "trained_at": trained_at.isoformat(),
+        "data_start": str(frame["datetime"].min()),
+        "data_end": str(frame["datetime"].max()),
+        "training_rows": int(len(frame)),
+        "estimator": info["estimator"],
+        "params": info["params"],
+        "test_metrics": test_metrics,
+    }
+
+
 def train_all(root: Path = Path(".")) -> dict:
     root = Path(root)
     models_dir = root / "models"
@@ -229,6 +244,10 @@ def train_all(root: Path = Path(".")) -> dict:
     actual_generation = util_eval_frame["generation_mwh"].astype(float).to_numpy()
     capacity = util_eval_frame["capacity_mw"].astype(float).to_numpy()
     pred_generation = pred_util * capacity
+    if "solar_elevation" in util_eval_frame.columns:
+        daytime_mask = (util_eval_frame["solar_elevation"] > 0).to_numpy()
+    else:
+        daytime_mask = actual_generation > 0
 
     generation_features = _production_features(supervised, target="generation_mwh")
     generation_model, gen_eval_frame, y_gen_eval, pred_gen_direct, gen_info = _select_and_fit(
@@ -261,6 +280,10 @@ def train_all(root: Path = Path(".")) -> dict:
             "utilization_metrics": regression_metrics(y_util_eval, pred_util),
             "generation_metrics": regression_metrics(actual_generation, pred_generation),
             "selection": util_info,
+            "daytime_generation_metrics": regression_metrics(
+                actual_generation[daytime_mask], pred_generation[daytime_mask]
+            ),
+            "service_metrics": service_metrics(actual_generation, pred_generation, capacity, daytime_mask),
         },
         "direct_generation_model": {
             "generation_metrics": regression_metrics(y_gen_eval, pred_gen_direct),
@@ -268,6 +291,19 @@ def train_all(root: Path = Path(".")) -> dict:
         },
         "linear_generation_baseline": _fit_generation_baseline(train, val, test, generation_features),
     }
+    utilization_metadata = _build_metadata(
+        utilization_frame,
+        util_info,
+        {
+            "utilization": metrics["utilization_model"]["utilization_metrics"],
+            "generation": metrics["utilization_model"]["generation_metrics"],
+        },
+    )
+    generation_metadata = _build_metadata(
+        supervised,
+        gen_info,
+        {"generation": metrics["direct_generation_model"]["generation_metrics"]},
+    )
     (outputs_dir / "metrics.json").write_text(
         json.dumps(metrics, ensure_ascii=False, indent=2),
         encoding="utf-8",
@@ -285,6 +321,7 @@ def train_all(root: Path = Path(".")) -> dict:
             "target": "utilization",
             "estimator": estimator_name,
             "params": util_info["params"],
+            "metadata": utilization_metadata,
         },
         models_dir / "solarcast_utilization_model.pkl",
     )
@@ -295,6 +332,7 @@ def train_all(root: Path = Path(".")) -> dict:
             "target": "generation_mwh",
             "estimator": estimator_name,
             "params": gen_info["params"],
+            "metadata": generation_metadata,
         },
         models_dir / "solarcast_generation_model.pkl",
     )
