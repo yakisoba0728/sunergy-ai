@@ -27,6 +27,27 @@ def regression_metrics(y_true, y_pred, mape_floor: float = 1e-6) -> dict[str, fl
     }
 
 
+def service_metrics(y_true, y_pred, capacity, daytime_mask, tolerance: float = 0.05) -> dict[str, float]:
+    y_true = np.asarray(y_true, dtype=float)
+    y_pred = np.asarray(y_pred, dtype=float)
+    capacity = np.asarray(capacity, dtype=float)
+    daytime_mask = np.asarray(daytime_mask, dtype=bool)
+    valid = np.isfinite(y_true) & np.isfinite(y_pred) & np.isfinite(capacity) & (capacity > 0)
+    if not valid.any():
+        nan = float("nan")
+        return {"nmae_pct": nan, "within_5pct_capacity": nan, "daytime_rows": 0}
+
+    errors = np.abs(y_true[valid] - y_pred[valid])
+    nmae_pct = float(errors.mean() / capacity[valid].mean() * 100)
+    day = valid & daytime_mask
+    if day.any():
+        day_errors = np.abs(y_true[day] - y_pred[day])
+        within = float((day_errors <= tolerance * capacity[day]).mean())
+    else:
+        within = float("nan")
+    return {"nmae_pct": nmae_pct, "within_5pct_capacity": within, "daytime_rows": int(day.sum())}
+
+
 def _group_error_summary(
     results: pd.DataFrame,
     group_name: str,

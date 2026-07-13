@@ -69,3 +69,39 @@ def test_write_prediction_plots_writes_plots_and_error_summaries(tmp_path: Path)
     assert set(hour_summary.columns) == {"hour", "count", "mae", "rmse", "mape"}
     assert sorted(region_summary["region"].tolist()) == ["north", "south"]
     assert sorted(hour_summary["hour"].tolist()) == [0, 1, 2, 3]
+
+
+from src.evaluate import service_metrics
+
+
+def test_service_metrics_computes_nmae_and_daytime_tolerance_rate():
+    y_true = np.array([0.0, 50.0, 60.0, 10.0])
+    y_pred = np.array([0.0, 53.0, 70.0, 11.0])
+    capacity = np.array([100.0, 100.0, 100.0, 100.0])
+    daytime = np.array([False, True, True, True])
+
+    metrics = service_metrics(y_true, y_pred, capacity, daytime)
+
+    assert round(metrics["nmae_pct"], 4) == 3.5
+    assert round(metrics["within_5pct_capacity"], 4) == round(2 / 3, 4)
+    assert metrics["daytime_rows"] == 3
+
+
+def test_service_metrics_ignores_rows_without_positive_capacity():
+    y_true = np.array([50.0, 60.0])
+    y_pred = np.array([55.0, 70.0])
+    capacity = np.array([0.0, 100.0])
+    daytime = np.array([True, True])
+
+    metrics = service_metrics(y_true, y_pred, capacity, daytime)
+
+    assert round(metrics["nmae_pct"], 4) == 10.0
+    assert metrics["daytime_rows"] == 1
+
+
+def test_service_metrics_returns_nan_when_nothing_valid():
+    metrics = service_metrics(np.array([np.nan]), np.array([1.0]), np.array([100.0]), np.array([True]))
+
+    assert np.isnan(metrics["nmae_pct"])
+    assert np.isnan(metrics["within_5pct_capacity"])
+    assert metrics["daytime_rows"] == 0

@@ -271,7 +271,7 @@ git commit -m "SolarCast AI 태양 기하 피처 추가"
 - Produces: `service_metrics(y_true, y_pred, capacity, daytime_mask, tolerance: float = 0.05) -> dict[str, float]` with keys `nmae_pct` (MAE over valid rows / mean capacity × 100), `within_5pct_capacity` (share of valid daytime rows with absolute error ≤ tolerance × that row's capacity), `daytime_rows` (int count). Valid rows require finite y_true/y_pred and capacity > 0.
 - Consumes: nothing new.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 Append to `tests/test_evaluate.py`:
 
@@ -312,12 +312,12 @@ def test_service_metrics_returns_nan_when_nothing_valid():
     assert metrics["daytime_rows"] == 0
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `python3 -m pytest tests/test_evaluate.py -v`
 Expected: FAIL with `ImportError: cannot import name 'service_metrics'`.
 
-- [ ] **Step 3: Implement `service_metrics` in `src/evaluate.py`**
+- [x] **Step 3: Implement `service_metrics` in `src/evaluate.py`**
 
 Add after `regression_metrics`:
 
@@ -343,12 +343,12 @@ def service_metrics(y_true, y_pred, capacity, daytime_mask, tolerance: float = 0
     return {"nmae_pct": nmae_pct, "within_5pct_capacity": within, "daytime_rows": int(day.sum())}
 ```
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `python3 -m pytest tests/test_evaluate.py -v`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/evaluate.py tests/test_evaluate.py
