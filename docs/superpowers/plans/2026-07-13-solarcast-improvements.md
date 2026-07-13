@@ -1217,7 +1217,7 @@ git commit -m "SolarCast AI 재학습 결과 반영"
 - Consumes: `load_model_bundle`, `predict_generation`, `validate_rows` from `src.predict`; `REGION_COORDINATES`, `DEFAULT_COORDINATES`, `solar_elevation_deg`, `extraterrestrial_radiation` from `src.features`; `outputs/metrics.json` keys from Task 4.
 - Produces: cached bundle loading, 24-hour prediction curve with highlighted hour, utilization gauge, daily total/peak cards, validation warnings, model metadata caption, explained metric cards, `usecols`-limited table loading.
 
-- [ ] **Step 1: Replace `app/streamlit_app.py` with the full implementation**
+- [x] **Step 1: Replace `app/streamlit_app.py` with the full implementation**
 
 ```python
 from __future__ import annotations
@@ -1612,17 +1612,17 @@ with chart_tab:
     _render_metadata_caption(BUNDLE, BUNDLE_NAME)
 ```
 
-- [ ] **Step 2: Compile check**
+- [x] **Step 2: Compile check**
 
 Run: `python3 -m py_compile app/streamlit_app.py`
 Expected: no output, exit code 0.
 
-- [ ] **Step 3: Full test suite**
+- [x] **Step 3: Full test suite**
 
 Run: `python3 -m pytest tests -q`
 Expected: all PASS.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add app/streamlit_app.py
