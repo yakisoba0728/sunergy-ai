@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from src.features import DEFAULT_COORDINATES, REGION_COORDINATES, extraterrestrial_radiation, solar_elevation_deg
+from src.demo import WEATHER_CONDITIONS, build_hourly_rows, weather_defaults
 from src.predict import load_model_bundle, predict_generation, validate_rows
 
 
@@ -47,55 +47,6 @@ def _resolve_bundle() -> tuple[dict, str]:
         if path.exists():
             return load_model_bundle(path), path.name
     raise FileNotFoundError("No trained model bundle found in models/.")
-
-
-def _weather_defaults(prediction_datetime: pd.Timestamp) -> dict[str, float]:
-    month = prediction_datetime.month
-    hour = prediction_datetime.hour
-    if month in {12, 1, 2}:
-        temperature, humidity, sunshine, radiation = 3.0, 58.0, 0.45, 0.35
-    elif month in {3, 4, 5}:
-        temperature, humidity, sunshine, radiation = 16.0, 55.0, 0.65, 0.55
-    elif month in {6, 7, 8}:
-        temperature, humidity, sunshine, radiation = 27.0, 72.0, 0.7, 0.65
-    else:
-        temperature, humidity, sunshine, radiation = 17.0, 60.0, 0.6, 0.5
-
-    is_daylight = 6 <= hour <= 20
-    return {
-        "temperature": temperature,
-        "rainfall": 0.0,
-        "humidity": humidity,
-        "wind_speed": 2.0,
-        "cloud_cover": 3.0 if is_daylight else 6.0,
-        "sunshine": sunshine if is_daylight else 0.0,
-        "solar_radiation": radiation if is_daylight else 0.0,
-    }
-
-
-def _hourly_rows(region: str, date_value, capacity_mw: float, weather: dict[str, float]) -> pd.DataFrame:
-    hours = pd.Series(pd.date_range(pd.Timestamp(date_value), periods=24, freq="h"))
-    lat, lon = REGION_COORDINATES.get(region, DEFAULT_COORDINATES)
-    elevation = solar_elevation_deg(lat, lon, hours)
-    extra = extraterrestrial_radiation(hours, elevation)
-    peak = float(extra.max())
-    scale = extra / peak if peak > 0 else extra * 0.0
-    return pd.DataFrame(
-        {
-            "datetime": hours,
-            "source": "manual",
-            "region": region,
-            "capacity_mw": capacity_mw,
-            "temperature": weather["temperature"],
-            "rainfall": weather["rainfall"],
-            "humidity": weather["humidity"],
-            "wind_speed": weather["wind_speed"],
-            "cloud_cover": weather["cloud_cover"],
-            "sunshine": (scale * weather["sunshine"]).round(4),
-            "solar_radiation": (scale * weather["solar_radiation"]).round(4),
-            "generation_mwh": 0.0,
-        }
-    )
 
 
 def _load_metrics() -> dict:
@@ -149,8 +100,8 @@ def _render_day_curve(day_prediction: pd.DataFrame, selected_hour: int) -> None:
     hours = day_prediction["datetime"].dt.hour
     predicted = day_prediction["predicted_generation_mwh"]
     fig, ax = plt.subplots(figsize=(10, 4.2), dpi=150)
-    ax.fill_between(hours, 0, predicted, color=BLUE, alpha=0.15)
-    ax.plot(hours, predicted, color=BLUE, linewidth=2.2, marker="o", markersize=3.5)
+    ax.fill_between(hours, 0, predicted, color=GOLD, alpha=0.2)
+    ax.plot(hours, predicted, color=GOLD, linewidth=2.4, marker="o", markersize=3.5)
     selected = day_prediction[hours == selected_hour]
     if not selected.empty:
         ax.scatter(selected_hour, selected["predicted_generation_mwh"].iloc[0], color=PINK, s=90, zorder=5, label="선택 시각")
@@ -243,6 +194,90 @@ def _render_metadata_caption(bundle: dict, bundle_name: str) -> None:
     st.caption(" · ".join(parts))
 
 
+def _inject_styles() -> None:
+    st.markdown(
+        """
+        <style>
+        .stApp { background: #f5f7fa; color: #182230; }
+        [data-testid="stHeader"] { background: transparent; }
+        [data-testid="stToolbar"], #MainMenu, footer { display: none; }
+        .block-container { max-width: 1440px; padding: 1.1rem 2.2rem 1.2rem; }
+        h1, h2, h3, p { letter-spacing: 0 !important; }
+        h3 { font-size: 1rem !important; margin: 0 0 .55rem !important; }
+        [data-testid="stVerticalBlockBorderWrapper"] {
+            background: #ffffff;
+            border-color: #dfe5ec;
+            border-radius: 8px;
+            box-shadow: 0 7px 22px rgba(23, 34, 48, .05);
+        }
+        [data-testid="stMetric"] {
+            background: #ffffff;
+            border: 1px solid #dfe5ec;
+            border-radius: 7px;
+            padding: .72rem .82rem;
+            min-height: 82px;
+        }
+        [data-testid="stMetricLabel"] { color: #667085; }
+        [data-testid="stMetricValue"] { font-size: 1.35rem; color: #182230; }
+        [data-testid="stWidgetLabel"] p,
+        [data-testid="stRadio"] label p,
+        [data-testid="stCheckbox"] label p { color: #344054 !important; }
+        [data-testid="stRadio"] [role="radiogroup"] { gap: .7rem; }
+        .stButton > button[kind="primary"] {
+            background: #182230;
+            border: 1px solid #182230;
+            border-radius: 6px;
+            font-weight: 700;
+            min-height: 42px;
+        }
+        .stButton > button[kind="primary"]:hover { background: #2a394d; border-color: #2a394d; }
+        .solarcast-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: .8rem; }
+        .solarcast-brand { display: flex; align-items: center; gap: .72rem; }
+        .solarcast-mark { width: 22px; height: 22px; border-radius: 50%; background: #f4a62a; box-shadow: 0 0 0 6px #fff0cd; }
+        .solarcast-title { font-size: 1.55rem; line-height: 1.15; font-weight: 800; color: #182230; }
+        .solarcast-subtitle { color: #667085; font-size: .82rem; margin-top: .15rem; }
+        .model-ready { color: #28775c; font-size: .76rem; font-weight: 700; }
+        .quality-strip {
+            display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px;
+            border: 1px solid #dfe5ec; border-radius: 7px; overflow: hidden; background: #dfe5ec;
+        }
+        .quality-item { background: #fff; padding: .55rem .75rem; }
+        .quality-label { display:block; color:#667085; font-size:.68rem; margin-bottom:.18rem; }
+        .quality-value { display:block; color:#182230; font-size:.92rem; font-weight:750; }
+        .input-summary { color:#667085; font-size:.74rem; line-height:1.5; padding:.5rem .1rem 0; }
+        @media (max-width: 900px) {
+            .block-container { padding: .8rem 1rem; }
+            .solarcast-header { align-items:flex-start; }
+            .quality-strip { grid-template-columns: repeat(2, 1fr); }
+            .model-ready { display:none; }
+        }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def _render_quality_strip(metrics: dict) -> None:
+    utilization = metrics.get("utilization_model", {})
+    generation = utilization.get("generation_metrics", {})
+    service = utilization.get("service_metrics", {})
+    r2 = generation.get("r2", float("nan"))
+    mae = generation.get("mae", float("nan"))
+    nmae = service.get("nmae_pct", float("nan"))
+    within = service.get("within_5pct_capacity", float("nan"))
+    st.markdown(
+        f"""
+        <div class="quality-strip">
+          <div class="quality-item"><span class="quality-label">결정계수 R²</span><span class="quality-value">{r2:.3f}</span></div>
+          <div class="quality-item"><span class="quality-label">평균 오차 MAE</span><span class="quality-value">{mae:.2f} MWh</span></div>
+          <div class="quality-item"><span class="quality-label">설비용량 대비 오차</span><span class="quality-value">{nmae:.2f}%</span></div>
+          <div class="quality-item"><span class="quality-label">±5% 허용오차 충족률</span><span class="quality-value">{within:.1%}</span></div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
 def _render_metric_charts() -> None:
     metrics = _load_metrics()
     metric_frame = _metrics_frame(metrics)
@@ -301,9 +336,8 @@ def _render_metric_charts() -> None:
         _render_prediction_lines(sample)
 
 
-st.set_page_config(page_title="SolarCast AI", layout="centered")
-st.title("SolarCast AI")
-st.caption("기상 데이터를 기반으로 지역별 태양광 발전량과 이용률을 예측합니다.")
+st.set_page_config(page_title="SolarCast AI", layout="wide", initial_sidebar_state="collapsed")
+_inject_styles()
 
 try:
     BUNDLE, BUNDLE_NAME = _resolve_bundle()
@@ -311,80 +345,104 @@ except FileNotFoundError as exc:
     st.error(f"{exc} Run `python3 -m src.train` from the repository root first.")
     st.stop()
 
-prediction_tab, chart_tab = st.tabs(["예측", "분석 그래프"])
+st.markdown(
+    f"""
+    <div class="solarcast-header">
+      <div class="solarcast-brand">
+        <span class="solarcast-mark"></span>
+        <div><div class="solarcast-title">SolarCast AI</div><div class="solarcast-subtitle">지역과 기상 조건으로 예측하는 시간별 태양광 발전량</div></div>
+      </div>
+      <div class="model-ready">● {BUNDLE.get('estimator', 'model')} 모델 준비됨</div>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
 
-with prediction_tab:
-    with st.form("prediction_form"):
+input_col, result_col = st.columns([0.8, 2.2], gap="large")
+
+with input_col:
+    with st.container(border=True):
+        st.subheader("예측 조건")
         region = st.selectbox("지역", REGIONS)
-        selected_date = st.date_input("날짜")
-        selected_time = st.time_input("시간", value=time(hour=12))
+        date_col, time_col = st.columns(2)
+        with date_col:
+            selected_date = st.date_input("날짜")
+        with time_col:
+            selected_time = st.time_input("시간", value=time(hour=12))
         capacity_mw = st.number_input("설비용량 (MW)", min_value=0.1, value=100.0, step=0.1)
+        condition = st.radio("날씨 상태", WEATHER_CONDITIONS, horizontal=True)
         prediction_datetime = pd.Timestamp(datetime.combine(selected_date, selected_time))
-        defaults = _weather_defaults(prediction_datetime)
+        defaults = weather_defaults(prediction_datetime, condition)
 
-        with st.expander("기상 상세 입력 (하루 대표값)"):
-            st.caption("기온·습도·풍속·강수·구름은 24시간에 그대로 적용되고, 일조·일사량은 하루 최대값으로 보고 태양 위치에 따라 시간별로 조정됩니다.")
-            col1, col2 = st.columns(2)
-            with col1:
+        manual_weather = st.toggle("상세 기상값 직접 조정", value=False)
+        if manual_weather:
+            weather_col1, weather_col2 = st.columns(2)
+            with weather_col1:
                 temperature = st.number_input("기온 (°C)", value=defaults["temperature"])
-                rainfall = st.number_input("강수량 (mm)", min_value=0.0, value=defaults["rainfall"])
                 humidity = st.number_input("습도 (%)", min_value=0.0, max_value=100.0, value=defaults["humidity"])
-                wind_speed = st.number_input("풍속 (m/s)", min_value=0.0, value=defaults["wind_speed"])
-            with col2:
                 cloud_cover = st.number_input("구름량", min_value=0.0, max_value=10.0, value=defaults["cloud_cover"])
-                sunshine = st.number_input("일조시간 (hr)", min_value=0.0, value=max(defaults["sunshine"], 0.6))
-                solar_radiation = st.number_input("일사량", min_value=0.0, value=max(defaults["solar_radiation"], 0.5))
-
-        submitted = st.form_submit_button("예측")
-
-    if submitted:
-        weather = {
-            "temperature": temperature,
-            "rainfall": rainfall,
-            "humidity": humidity,
-            "wind_speed": wind_speed,
-            "cloud_cover": cloud_cover,
-            "sunshine": sunshine,
-            "solar_radiation": solar_radiation,
-        }
-        day_rows = _hourly_rows(region, selected_date, capacity_mw, weather)
-
-        try:
-            day_prediction = predict_generation(BUNDLE, day_rows)
-        except ValueError as exc:
-            st.error(str(exc))
+                rainfall = st.number_input("강수량 (mm)", min_value=0.0, value=defaults["rainfall"])
+            with weather_col2:
+                wind_speed = st.number_input("풍속 (m/s)", min_value=0.0, value=defaults["wind_speed"])
+                sunshine = st.number_input("일조시간 (hr)", min_value=0.0, value=defaults["sunshine"])
+                solar_radiation = st.number_input("일사량", min_value=0.0, value=defaults["solar_radiation"])
+            weather = {
+                "temperature": temperature,
+                "rainfall": rainfall,
+                "humidity": humidity,
+                "wind_speed": wind_speed,
+                "cloud_cover": cloud_cover,
+                "sunshine": sunshine,
+                "solar_radiation": solar_radiation,
+            }
         else:
-            for warning in validate_rows(BUNDLE, day_rows):
-                st.warning(warning)
+            weather = defaults
 
-            selected_hour = selected_time.hour
-            hours = day_prediction["datetime"].dt.hour
-            selected_row = day_prediction[hours == selected_hour].iloc[0]
-            peak_row = day_prediction.loc[day_prediction["predicted_generation_mwh"].idxmax()]
-            daily_total = float(day_prediction["predicted_generation_mwh"].sum())
+        st.button("예측 업데이트", type="primary", use_container_width=True)
+        st.markdown(
+            f'<div class="input-summary">{condition} 기준 · 기온 {weather["temperature"]:g}°C · 습도 {weather["humidity"]:g}% · 구름량 {weather["cloud_cover"]:g}</div>',
+            unsafe_allow_html=True,
+        )
 
-            st.subheader("예측 결과")
-            result_cols = st.columns(4)
-            result_cols[0].metric("일 발전량 합계", f"{daily_total:.1f} MWh")
-            result_cols[1].metric(
-                "피크 시간",
-                f"{int(peak_row['datetime'].hour)}시",
-                f"{peak_row['predicted_generation_mwh']:.2f} MWh",
-                delta_color="off",
+day_rows = build_hourly_rows(region, selected_date, capacity_mw, weather)
+try:
+    day_prediction = predict_generation(BUNDLE, day_rows)
+except ValueError as exc:
+    with result_col:
+        st.error(str(exc))
+else:
+    selected_hour = selected_time.hour
+    hours = day_prediction["datetime"].dt.hour
+    selected_row = day_prediction[hours == selected_hour].iloc[0]
+    peak_row = day_prediction.loc[day_prediction["predicted_generation_mwh"].idxmax()]
+    daily_total = float(day_prediction["predicted_generation_mwh"].sum())
+    utilization = selected_row["predicted_utilization"]
+
+    with result_col:
+        st.subheader("예측 결과")
+        result_cols = st.columns(4)
+        result_cols[0].metric(f"{selected_hour}시 발전량", f"{selected_row['predicted_generation_mwh']:.2f} MWh")
+        result_cols[1].metric(f"{selected_hour}시 이용률", f"{utilization:.1%}" if pd.notna(utilization) else "N/A")
+        result_cols[2].metric("일 발전량 합계", f"{daily_total:.1f} MWh")
+        result_cols[3].metric(
+            "피크 시간",
+            f"{int(peak_row['datetime'].hour)}시",
+        )
+        if pd.notna(utilization):
+            st.progress(
+                min(max(float(utilization), 0.0), 1.0),
+                text=f"설비용량 {capacity_mw:g} MW의 {utilization:.1%} 수준",
             )
-            result_cols[2].metric(f"{selected_hour}시 발전량", f"{selected_row['predicted_generation_mwh']:.2f} MWh")
-            utilization = selected_row["predicted_utilization"]
-            result_cols[3].metric(f"{selected_hour}시 이용률", f"{utilization:.1%}" if pd.notna(utilization) else "N/A")
+        _render_day_curve(day_prediction, selected_hour)
+        _render_quality_strip(_load_metrics())
 
-            if pd.notna(utilization):
-                st.progress(
-                    min(max(float(utilization), 0.0), 1.0),
-                    text=f"설비용량 {capacity_mw:g} MW의 {utilization:.1%} 수준으로 발전",
-                )
+    warnings = validate_rows(BUNDLE, day_rows)
+    if warnings:
+        with input_col:
+            with st.expander("입력 데이터 알림"):
+                for warning in warnings:
+                    st.warning(warning)
 
-            _render_day_curve(day_prediction, selected_hour)
-            _render_metadata_caption(BUNDLE, BUNDLE_NAME)
-
-with chart_tab:
+with st.expander("상세 모델 분석 보기"):
     _render_metric_charts()
     _render_metadata_caption(BUNDLE, BUNDLE_NAME)
