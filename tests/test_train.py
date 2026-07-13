@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from src.train import make_estimator, make_preprocessor, prepare_xy, train_all
+from src.train import _estimator_family, make_estimator, make_preprocessor, prepare_xy, train_all
 
 
 def test_prepare_xy_encodes_categoricals_and_keeps_numeric_columns():
@@ -39,12 +39,32 @@ def test_make_estimator_falls_back_when_lightgbm_missing():
     builtins.__import__ = fake_import
     try:
         name, estimator = make_estimator()
+        family = _estimator_family()
     finally:
         builtins.__import__ = original_import
 
     assert name == "hist_gradient_boosting"
+    assert family == "hist_gradient_boosting"
     assert hasattr(estimator, "fit")
     assert hasattr(estimator, "predict")
+
+
+def test_make_estimator_applies_candidate_params():
+    original_import = builtins.__import__
+
+    def fake_import(name, *args, **kwargs):
+        if name == "lightgbm":
+            raise ModuleNotFoundError("lightgbm unavailable in test")
+        return original_import(name, *args, **kwargs)
+
+    builtins.__import__ = fake_import
+    try:
+        _, estimator = make_estimator(params={"max_iter": 500, "learning_rate": 0.04})
+    finally:
+        builtins.__import__ = original_import
+
+    assert estimator.max_iter == 500
+    assert estimator.learning_rate == 0.04
 
 
 def test_train_all_uses_time_split_and_excludes_target_null_rows(tmp_path, monkeypatch):
@@ -63,7 +83,12 @@ def test_train_all_uses_time_split_and_excludes_target_null_rows(tmp_path, monke
     monkeypatch.setattr("src.train.load_raw_sources", lambda root: {"national_training": pd.DataFrame({"raw": [1]})})
     monkeypatch.setattr("src.train.build_model_frame", lambda sources: base.copy())
     monkeypatch.setattr("src.train.build_features", lambda frame: frame.copy())
-    monkeypatch.setattr("src.train.make_estimator", lambda random_state=42: ("fake_estimator", object()))
+    monkeypatch.setattr("src.train._estimator_family", lambda: "fake_estimator")
+    monkeypatch.setattr("src.train.CANDIDATE_PARAMS", {"fake_estimator": [{"value": 0.5}, {"value": 0.9}]})
+    monkeypatch.setattr(
+        "src.train.make_estimator",
+        lambda random_state=42, params=None: ("fake_estimator", (params or {"value": 0.5})["value"]),
+    )
     monkeypatch.setattr("src.train._feature_importance", lambda model: pd.DataFrame())
 
     split_calls: list[pd.DataFrame] = []
@@ -108,8 +133,7 @@ def test_train_all_uses_time_split_and_excludes_target_null_rows(tmp_path, monke
     pipelines: list[FakePipeline] = []
 
     def fake_make_pipeline(features, estimator):
-        prediction_value = 0.5 if not pipelines else 1.0
-        pipeline = FakePipeline(prediction_value)
+        pipeline = FakePipeline(float(estimator))
         pipelines.append(pipeline)
         return pipeline
 
@@ -135,21 +159,42 @@ def test_train_all_uses_time_split_and_excludes_target_null_rows(tmp_path, monke
     assert len(split_calls) == 2
     assert split_calls[0]["datetime"].tolist() == list(base.loc[[0, 1, 2, 3, 4, 5, 6], "datetime"])
     assert split_calls[1]["datetime"].tolist() == list(base.loc[[0, 2, 3, 4, 5], "datetime"])
-    assert len(prepare_calls) == 6
+
+    # Utilization frame rows (by original index): train=[0, 2], val=[3], test=[4, 5].
+    # Supervised frame rows: train=[0, 1, 2], val=[3, 4], test=[5, 6].
+    # _select_and_fit prepares: eval(test), selection train, selection val, final fit(train+val).
+    # Baseline prepares: fit(train), eval(test).
+    assert len(prepare_calls) == 10
     assert prepare_calls[0]["target"] == "utilization"
-    assert prepare_calls[0]["datetimes"] == list(base.loc[[0, 2], "datetime"])
+    assert prepare_calls[0]["datetimes"] == list(base.loc[[4, 5], "datetime"])
     assert prepare_calls[1]["target"] == "utilization"
-    assert prepare_calls[1]["datetimes"] == list(base.loc[[4, 5], "datetime"])
-    assert prepare_calls[2]["target"] == "generation_mwh"
-    assert prepare_calls[2]["datetimes"] == list(base.loc[[0, 1, 2], "datetime"])
-    assert prepare_calls[3]["target"] == "generation_mwh"
-    assert prepare_calls[3]["datetimes"] == list(base.loc[[5, 6], "datetime"])
+    assert prepare_calls[1]["datetimes"] == list(base.loc[[0, 2], "datetime"])
+    assert prepare_calls[2]["target"] == "utilization"
+    assert prepare_calls[2]["datetimes"] == list(base.loc[[3], "datetime"])
+    assert prepare_calls[3]["target"] == "utilization"
+    assert prepare_calls[3]["datetimes"] == list(base.loc[[0, 2, 3], "datetime"])
     assert prepare_calls[4]["target"] == "generation_mwh"
-    assert prepare_calls[4]["datetimes"] == list(base.loc[[0, 1, 2], "datetime"])
+    assert prepare_calls[4]["datetimes"] == list(base.loc[[5, 6], "datetime"])
     assert prepare_calls[5]["target"] == "generation_mwh"
-    assert prepare_calls[5]["datetimes"] == list(base.loc[[5, 6], "datetime"])
-    assert pipelines[0].fit_records[0][1].notna().all()
-    assert pipelines[1].fit_records[0][1].notna().all()
+    assert prepare_calls[5]["datetimes"] == list(base.loc[[0, 1, 2], "datetime"])
+    assert prepare_calls[6]["target"] == "generation_mwh"
+    assert prepare_calls[6]["datetimes"] == list(base.loc[[3, 4], "datetime"])
+    assert prepare_calls[7]["target"] == "generation_mwh"
+    assert prepare_calls[7]["datetimes"] == list(base.loc[[0, 1, 2, 3, 4], "datetime"])
+    assert prepare_calls[8]["target"] == "generation_mwh"
+    assert prepare_calls[8]["datetimes"] == list(base.loc[[0, 1, 2], "datetime"])
+    assert prepare_calls[9]["target"] == "generation_mwh"
+    assert prepare_calls[9]["datetimes"] == list(base.loc[[5, 6], "datetime"])
+
+    # Utilization val actual is 0.13 → candidate 0.5 (MAE 0.37) beats 0.9 (MAE 0.77).
+    assert metrics["utilization_model"]["selection"]["params"] == {"value": 0.5}
+    # Generation val actuals are 13, 14 → candidate 0.9 beats 0.5.
+    assert metrics["direct_generation_model"]["selection"]["params"] == {"value": 0.9}
+    assert [round(entry["val_mae"], 4) for entry in metrics["utilization_model"]["selection"]["candidates"]] == [0.37, 0.77]
+
+    for pipeline in pipelines:
+        for _, fitted_y in pipeline.fit_records:
+            assert fitted_y.notna().all()
     assert np.allclose(
         predictions["predicted_generation_mwh"],
         predictions["predicted_utilization"] * predictions["capacity_mw"],
@@ -181,7 +226,7 @@ def test_train_all_excludes_target_history_features_from_serialized_bundles(tmp_
     monkeypatch.setattr("src.train.load_raw_sources", lambda root: {"national_training": pd.DataFrame({"raw": [1]})})
     monkeypatch.setattr("src.train.build_model_frame", lambda sources: base.copy())
     monkeypatch.setattr("src.train.build_features", lambda frame: frame.copy())
-    monkeypatch.setattr("src.train.make_estimator", lambda random_state=42: ("fake_estimator", object()))
+    monkeypatch.setattr("src.train.make_estimator", lambda random_state=42, params=None: ("fake_estimator", object()))
     monkeypatch.setattr("src.train._feature_importance", lambda model: pd.DataFrame())
 
     class FakePipeline:

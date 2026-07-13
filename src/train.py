@@ -24,21 +24,37 @@ _TARGET_HISTORY_FEATURES = {
 }
 
 
-def make_estimator(random_state: int = 42):
+CANDIDATE_PARAMS: dict[str, list[dict]] = {
+    "lightgbm": [
+        {"n_estimators": 400, "learning_rate": 0.05},
+        {"n_estimators": 900, "learning_rate": 0.03, "num_leaves": 63},
+        {"n_estimators": 1500, "learning_rate": 0.02, "num_leaves": 127},
+    ],
+    "hist_gradient_boosting": [
+        {"max_iter": 250, "learning_rate": 0.06},
+        {"max_iter": 500, "learning_rate": 0.04},
+        {"max_iter": 800, "learning_rate": 0.03, "max_leaf_nodes": 63},
+    ],
+}
+
+
+def _estimator_family() -> str:
     try:
+        import lightgbm  # noqa: F401
+
+        return "lightgbm"
+    except Exception:
+        return "hist_gradient_boosting"
+
+
+def make_estimator(random_state: int = 42, params: dict | None = None):
+    family = _estimator_family()
+    chosen = dict(CANDIDATE_PARAMS[family][0] if params is None else params)
+    if family == "lightgbm":
         from lightgbm import LGBMRegressor
 
-        return "lightgbm", LGBMRegressor(
-            n_estimators=400,
-            learning_rate=0.05,
-            random_state=random_state,
-        )
-    except Exception:
-        return "hist_gradient_boosting", HistGradientBoostingRegressor(
-            max_iter=250,
-            learning_rate=0.06,
-            random_state=random_state,
-        )
+        return family, LGBMRegressor(random_state=random_state, verbose=-1, **chosen)
+    return family, HistGradientBoostingRegressor(random_state=random_state, **chosen)
 
 
 def make_preprocessor(features: list[str]) -> ColumnTransformer:
@@ -107,30 +123,49 @@ def _feature_importance(model: Pipeline) -> pd.DataFrame:
     )
 
 
-def _fit_and_predict(
+def _select_and_fit(
     train: pd.DataFrame,
     val: pd.DataFrame,
     test: pd.DataFrame,
     features: list[str],
     target: str,
-    estimator,
     clip_bounds: tuple[float | None, float | None],
-) -> tuple[Pipeline, pd.DataFrame, pd.Series, np.ndarray]:
+) -> tuple[Pipeline, pd.DataFrame, pd.Series, np.ndarray, dict]:
+    candidates = CANDIDATE_PARAMS[_estimator_family()]
+    lower, upper = clip_bounds
     fit_frame = _resolve_fit_frame(train, val, test)
     eval_frame = _resolve_eval_frame(test, val, fit_frame)
-    x_fit, y_fit = prepare_xy(fit_frame, features, target)
     x_eval, y_eval = prepare_xy(eval_frame, features, target)
-    if x_fit.empty:
-        raise ValueError(f"No rows available to train target '{target}'")
     if x_eval.empty:
         raise ValueError(f"No rows available to evaluate target '{target}'")
 
+    selection: list[dict] = []
+    best_params = candidates[0]
+    final_fit_frame = fit_frame
+    if not train.empty and not val.empty and len(candidates) > 1:
+        x_train, y_train = prepare_xy(train, features, target)
+        x_val, y_val = prepare_xy(val, features, target)
+        if not x_train.empty and not x_val.empty:
+            for params in candidates:
+                _, estimator = make_estimator(params=params)
+                candidate = make_pipeline(features, estimator)
+                candidate.fit(x_train, y_train)
+                val_pred = np.clip(np.asarray(candidate.predict(x_val), dtype=float), lower, upper)
+                selection.append(
+                    {"params": params, "val_mae": float(np.mean(np.abs(y_val.to_numpy() - val_pred)))}
+                )
+            best_params = candidates[int(np.argmin([entry["val_mae"] for entry in selection]))]
+            final_fit_frame = _concat_frames(train, val)
+
+    x_fit, y_fit = prepare_xy(final_fit_frame, features, target)
+    if x_fit.empty:
+        raise ValueError(f"No rows available to train target '{target}'")
+    estimator_name, estimator = make_estimator(params=best_params)
     model = make_pipeline(features, estimator)
     model.fit(x_fit, y_fit)
-    pred = model.predict(x_eval)
-    lower, upper = clip_bounds
-    pred = np.clip(pred, lower, upper)
-    return model, eval_frame.loc[x_eval.index].copy(), y_eval, pred
+    pred = np.clip(np.asarray(model.predict(x_eval), dtype=float), lower, upper)
+    info = {"estimator": estimator_name, "params": best_params, "candidates": selection}
+    return model, eval_frame.loc[x_eval.index].copy(), y_eval, pred, info
 
 
 def _fit_generation_baseline(
@@ -181,30 +216,27 @@ def train_all(root: Path = Path(".")) -> dict:
     utilization_frame = supervised.dropna(subset=["utilization", "capacity_mw"]).copy()
     util_train, util_val, util_test = time_split(utilization_frame)
     util_features = _production_features(utilization_frame, target="utilization")
-    estimator_name, estimator = make_estimator()
-    utilization_model, util_eval_frame, y_util_eval, pred_util = _fit_and_predict(
+    utilization_model, util_eval_frame, y_util_eval, pred_util, util_info = _select_and_fit(
         util_train,
         util_val,
         util_test,
         util_features,
         "utilization",
-        estimator,
         (0, 1.2),
     )
+    estimator_name = util_info["estimator"]
 
     actual_generation = util_eval_frame["generation_mwh"].astype(float).to_numpy()
     capacity = util_eval_frame["capacity_mw"].astype(float).to_numpy()
     pred_generation = pred_util * capacity
 
     generation_features = _production_features(supervised, target="generation_mwh")
-    _, generation_estimator = make_estimator()
-    generation_model, gen_eval_frame, y_gen_eval, pred_gen_direct = _fit_and_predict(
+    generation_model, gen_eval_frame, y_gen_eval, pred_gen_direct, gen_info = _select_and_fit(
         train,
         val,
         test,
         generation_features,
         "generation_mwh",
-        generation_estimator,
         (0, None),
     )
 
@@ -228,9 +260,11 @@ def train_all(root: Path = Path(".")) -> dict:
         "utilization_model": {
             "utilization_metrics": regression_metrics(y_util_eval, pred_util),
             "generation_metrics": regression_metrics(actual_generation, pred_generation),
+            "selection": util_info,
         },
         "direct_generation_model": {
             "generation_metrics": regression_metrics(y_gen_eval, pred_gen_direct),
+            "selection": gen_info,
         },
         "linear_generation_baseline": _fit_generation_baseline(train, val, test, generation_features),
     }
@@ -250,6 +284,7 @@ def train_all(root: Path = Path(".")) -> dict:
             "features": util_features,
             "target": "utilization",
             "estimator": estimator_name,
+            "params": util_info["params"],
         },
         models_dir / "solarcast_utilization_model.pkl",
     )
@@ -259,6 +294,7 @@ def train_all(root: Path = Path(".")) -> dict:
             "features": generation_features,
             "target": "generation_mwh",
             "estimator": estimator_name,
+            "params": gen_info["params"],
         },
         models_dir / "solarcast_generation_model.pkl",
     )

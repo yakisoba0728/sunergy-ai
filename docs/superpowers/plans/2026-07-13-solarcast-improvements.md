@@ -371,7 +371,7 @@ git commit -m "SolarCast AI 서비스 지표 추가"
 - Selection contract: candidates are fitted on train and scored by MAE on validation (predictions clipped with `clip_bounds`); the best refits on train+validation; test is only ever used for the final evaluation. Selection is skipped (first candidate, existing `_resolve_fit_frame` fallback) when train or val is empty or a split has no usable target rows.
 - Consumes: `make_pipeline`, `prepare_xy`, `_resolve_fit_frame`, `_resolve_eval_frame`, `_concat_frames` (all existing).
 
-- [ ] **Step 1: Update `tests/test_train.py` to the new contract (failing tests)**
+- [x] **Step 1: Update `tests/test_train.py` to the new contract (failing tests)**
 
 1a. Replace the existing `test_make_estimator_falls_back_when_lightgbm_missing` with:
 
@@ -571,12 +571,12 @@ def test_train_all_uses_time_split_and_excludes_target_null_rows(tmp_path, monke
     monkeypatch.setattr("src.train.make_estimator", lambda random_state=42, params=None: ("fake_estimator", object()))
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `python3 -m pytest tests/test_train.py -v`
 Expected: FAIL with `ImportError: cannot import name '_estimator_family'`.
 
-- [ ] **Step 3: Implement selection in `src/train.py`**
+- [x] **Step 3: Implement selection in `src/train.py`**
 
 Replace `make_estimator` with:
 
@@ -725,17 +725,17 @@ and for the generation bundle:
 
 The `_fit_generation_baseline` function and its call stay unchanged (the linear baseline intentionally keeps fitting on train only — it is a reference, not a product).
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `python3 -m pytest tests/test_train.py -v`
 Expected: PASS.
 
-- [ ] **Step 5: Run the full suite**
+- [x] **Step 5: Run the full suite**
 
 Run: `python3 -m pytest tests -q`
 Expected: all PASS.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add src/train.py tests/test_train.py
