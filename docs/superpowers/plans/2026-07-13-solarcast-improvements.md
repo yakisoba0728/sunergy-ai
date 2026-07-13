@@ -1120,23 +1120,23 @@ git commit -m "SolarCast AI 입력 검증 추가"
 - Consumes: everything from Tasks 1–5.
 - Produces: fresh `outputs/metrics.json` with the new blocks; fresh bundles with metadata; README with corrected, refreshed metrics.
 
-- [ ] **Step 1: Install LightGBM**
+- [x] **Step 1: Install LightGBM**
 
 Run: `python3 -m pip install lightgbm`
 Then: `python3 -c "import lightgbm; print(lightgbm.__version__)"`
 Expected: a version ≥ 4.0 prints. If installation fails (no Python 3.14 wheel), continue anyway — the pipeline falls back to `hist_gradient_boosting`; note the estimator actually used in the README.
 
-- [ ] **Step 2: Snapshot the baseline metrics**
+- [x] **Step 2: Snapshot the baseline metrics**
 
 Run: `cp outputs/metrics.json /tmp/metrics_baseline.json 2>/dev/null || true; python3 -c "import json; print(json.dumps(json.load(open('outputs/metrics.json'))['utilization_model'], indent=2))"`
 Expected: the baseline numbers (generation MAE ≈ 20.54, R² ≈ 0.893) print. Keep them for the README comparison.
 
-- [ ] **Step 3: Retrain**
+- [x] **Step 3: Retrain**
 
 Run: `python3 -m src.train` (allow 10–30 minutes; three candidates × two targets on ~800k rows, run with a generous timeout or in the background).
 Expected: JSON metrics print at the end; `outputs/metrics.json`, both `models/*.pkl`, plots and error CSVs regenerate.
 
-- [ ] **Step 4: Verify improvement and metadata**
+- [x] **Step 4: Verify improvement and metadata**
 
 Run:
 
@@ -1160,7 +1160,7 @@ EOF
 
 Expected: generation MAE < 20.54 and R² > 0.893 (baseline). If not improved, investigate before proceeding (check the selection block for which candidate won) — do not update the README with a regression.
 
-- [ ] **Step 5: Update `README.md`**
+- [x] **Step 5: Update `README.md`**
 
 Rewrite the Evaluation section (replace the old table and the sentence after it) with — fill the `<...>` slots from Step 4's actual output, formatting floats to 4 decimals and percentages to 1 decimal:
 
@@ -1194,12 +1194,12 @@ Versus the previous run (HistGradientBoosting, no solar-geometry features): gene
 
 Also update the intro paragraph that says LightGBM is unavailable: state the estimator actually used per Step 1/Step 4 output. In the "Data And Preprocessing"/pipeline description, add one line: "Solar geometry (elevation angle and extraterrestrial radiation per region and hour) is computed as model features."
 
-- [ ] **Step 6: Run the full suite once more**
+- [x] **Step 6: Run the full suite once more**
 
 Run: `python3 -m pytest tests -q`
 Expected: all PASS (real retrain artifacts do not affect tests, but confirm nothing regressed).
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add README.md

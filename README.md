@@ -15,7 +15,7 @@ utilization = generation_mwh / capacity_mw
 predicted_generation_mwh = predicted_utilization * capacity_mw
 ```
 
-The training pipeline prefers `LGBMRegressor` when LightGBM is installed. In this environment, LightGBM is unavailable, so the pipeline falls back to `HistGradientBoostingRegressor`. The Streamlit demo loads the utilization-based model first.
+The training pipeline prefers `LGBMRegressor` when LightGBM is installed and falls back to `HistGradientBoostingRegressor` otherwise. In this environment, LightGBM is installed and used. The Streamlit demo loads the utilization-based model first.
 
 ## Data And Preprocessing
 
@@ -36,6 +36,7 @@ Key preprocessing steps:
 - Duplicate `source + region + datetime` rows are aggregated before training
 - Negative generation values are dropped
 - Capacity values of zero or less are excluded from utilization target creation
+- Solar geometry (elevation angle and extraterrestrial radiation per region and hour) is computed as model features
 
 ## Setup
 
@@ -72,18 +73,29 @@ Training produces:
 
 ## Evaluation
 
-Evaluation reports MAE, RMSE, R2, and MAPE. MAPE excludes rows where actual generation is zero or near zero.
+Evaluation reports MAE, RMSE, and R2 on the chronological test split. Additional service metrics focus on when solar actually generates:
 
-Current local result from `outputs/metrics.json`:
+- Daytime metrics: rows with computed solar elevation above 0.
+- nMAE: mean absolute error as a percentage of installed capacity.
+- 정확률 (accuracy rate): share of daytime hours where the absolute error is within 5% of installed capacity.
 
-| Model | Target | MAE | RMSE | R2 | MAPE |
-| --- | --- | ---: | ---: | ---: | ---: |
-| Utilization path | utilization | 0.0310 | 0.0522 | 0.9195 | 63.05% |
-| Utilization path | generation | 20.5449 | 59.0706 | 0.8932 | 627.44% |
-| Direct generation | generation | 65.3400 | 199.9576 | 0.0596 | 1458.19% |
-| Linear baseline | generation | 73.9157 | 205.5328 | 0.0064 | 12145.80% |
+MAPE was removed from the headline table: with near-zero night-time actuals it is unstable, and the previous README misread the stored ratio as a percentage (the old `63.05%` was actually 6,305%).
 
-The current run used `hist_gradient_boosting` because LightGBM is not installed in this environment.
+Hyperparameters are selected on the validation split (2–3 candidates), the winner is refit on train+validation, and the test split is used exactly once.
+
+Current local result from `outputs/metrics.json` (estimator: `lightgbm`):
+
+| Model | Target | MAE | RMSE | R2 |
+| --- | --- | ---: | ---: | ---: |
+| Utilization path | utilization | 0.0236 | 0.0440 | 0.9428 |
+| Utilization path | generation | 14.0483 | 39.6692 | 0.9518 |
+| Utilization path (daytime) | generation | 24.0189 | 53.1886 | 0.9499 |
+| Direct generation | generation | 61.2124 | 193.3347 | 0.1208 |
+| Linear baseline | generation | 73.3053 | 204.3056 | 0.0182 |
+
+Service metrics (utilization path): nMAE `2.7%` of capacity, 정확률 `69.6%` of daytime hours within ±5% of capacity.
+
+Versus the previous run (HistGradientBoosting, no solar-geometry features): generation MAE `20.5449 → 14.0483`, R2 `0.8932 → 0.9518`.
 
 ## Prediction API And Demo
 
