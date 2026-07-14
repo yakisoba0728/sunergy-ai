@@ -575,6 +575,114 @@
       line-height: 1.55;
     }
 
+    /* AI principle */
+    .ai-principle-layout {
+      flex: 1;
+      display: grid;
+      grid-template-columns: .88fr 1.12fr;
+      align-items: stretch;
+      gap: clamp(22px, 2.8vw, 52px);
+      padding-bottom: 5%;
+    }
+    .ai-story { display: grid; grid-template-rows: repeat(3, 1fr); gap: 12px; }
+    .ai-step {
+      position: relative;
+      display: grid;
+      grid-template-columns: 46px 1fr;
+      gap: 14px;
+      align-items: center;
+      padding: clamp(14px, 1.4vw, 22px);
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 17px;
+      background: linear-gradient(135deg, rgba(41,46,66,.88), rgba(36,40,59,.64));
+    }
+    .ai-step::after {
+      content: "";
+      position: absolute;
+      right: -34px;
+      top: -34px;
+      width: 92px;
+      height: 92px;
+      border-radius: 50%;
+      background: var(--step-glow, rgba(122,162,247,.12));
+      filter: blur(3px);
+    }
+    .ai-step-index {
+      width: 38px;
+      height: 38px;
+      display: grid;
+      place-items: center;
+      border: 1px solid currentColor;
+      border-radius: 12px;
+      color: var(--step-color, var(--accent));
+      background: rgba(255,255,255,.025);
+      font: 800 13px var(--font-mono);
+    }
+    .ai-step h3 { margin: 0 0 5px; font-size: clamp(15px, 1.1vw, 20px); }
+    .ai-step p { margin: 0; color: var(--muted); font-size: clamp(10px, .77vw, 14px); line-height: 1.48; }
+    .ai-question-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .ai-question-row span {
+      padding: 5px 8px;
+      border: 1px solid rgba(192,202,245,.14);
+      border-radius: 999px;
+      color: var(--faint);
+      background: rgba(255,255,255,.025);
+      font: 700 clamp(8px, .62vw, 11px) var(--font-mono);
+    }
+    .ai-graph-card {
+      position: relative;
+      min-height: 0;
+      padding: clamp(18px, 1.8vw, 30px);
+      overflow: hidden;
+      border: 1px solid rgba(115,218,202,.22);
+      border-radius: clamp(18px, 1.8vw, 28px);
+      background:
+        radial-gradient(circle at 85% 12%, rgba(115,218,202,.13), transparent 34%),
+        linear-gradient(145deg, rgba(41,46,66,.94), rgba(27,30,46,.88));
+      box-shadow: 0 24px 58px rgba(3,5,14,.28);
+    }
+    .ai-graph-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; }
+    .ai-graph-head h3 { margin: 0; font-size: clamp(17px, 1.4vw, 26px); }
+    .concept-badge {
+      flex: none;
+      padding: 6px 9px;
+      border: 1px solid rgba(255,199,119,.28);
+      border-radius: 999px;
+      color: var(--sun-soft);
+      background: rgba(255,199,119,.07);
+      font: 700 clamp(8px, .62vw, 11px) var(--font-mono);
+      letter-spacing: .08em;
+    }
+    .boost-chart { width: 100%; height: clamp(250px, 33vh, 390px); margin-top: 4px; overflow: visible; }
+    .boost-grid { stroke: rgba(192,202,245,.1); stroke-width: 1; }
+    .boost-axis { stroke: rgba(192,202,245,.28); stroke-width: 1.5; }
+    .boost-label { fill: var(--faint); font: 12px var(--font-mono); }
+    .boost-target { stroke: var(--sun); stroke-width: 2; stroke-dasharray: 8 8; opacity: .72; }
+    .boost-line { fill: none; stroke: var(--energy); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 8px rgba(115,218,202,.28)); }
+    .boost-area { fill: url(#boost-area-gradient); opacity: .8; }
+    .boost-point { fill: var(--surface); stroke: var(--energy); stroke-width: 4; }
+    .boost-point.final { fill: var(--energy); stroke: #d9fffa; filter: drop-shadow(0 0 9px rgba(115,218,202,.65)); }
+    .ai-equation {
+      position: absolute;
+      left: clamp(18px, 1.8vw, 30px);
+      right: clamp(18px, 1.8vw, 30px);
+      bottom: clamp(15px, 1.3vw, 22px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 14px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: rgba(18,20,31,.72);
+      color: var(--muted);
+      font-size: clamp(10px, .76vw, 14px);
+      backdrop-filter: blur(8px);
+    }
+    .ai-equation strong { color: var(--text-strong); }
+    .ai-equation .plus { color: var(--sun); font: 900 16px var(--font-mono); }
+
     /* Slide 5 */
     .metrics-layout {
       flex: 1;
@@ -888,7 +996,7 @@
           </div>
         </div>
       </div>
-      <footer class="deck-footer"><span>SOLARCAST / INTRO</span><span class="slide-number" data-current="1" data-total="10"></span></footer>
+      <footer class="deck-footer"><span>SOLARCAST / INTRO</span><span class="slide-number" data-current="1" data-total="11"></span></footer>
       <aside class="notes">
         <p>안녕하세요. 저희 팀은 팀장 장원준, 팀원 이주한과 김동혁으로 구성되어 있고, 이번 <strong>SolarCast AI(에이아이) 프로젝트</strong> 발표는 제가, 이주한이 맡았습니다. 날씨로 태양광 발전량을 미리 보는 프로그램을 소개하겠습니다.</p>
         <p>제가 올해 발표에서 조금 좋지 않은 경험이 있어서 오늘도 살짝 긴장되는데요. 말이 잠깐 느려지더라도 프로젝트를 만든 과정에 집중해서 편하게 들어주시면 감사하겠습니다.</p>
@@ -933,7 +1041,7 @@
           </article>
         </div>
       </div>
-      <footer class="deck-footer"><span>DATA → USEFUL IDEA</span><span class="slide-number" data-current="2" data-total="10"></span></footer>
+      <footer class="deck-footer"><span>DATA → USEFUL IDEA</span><span class="slide-number" data-current="2" data-total="11"></span></footer>
       <aside class="notes">
         <p>저희가 태양광 발전량 예측을 선택한 이유는 크게 <strong>데이터의 신뢰성과 실제 활용성</strong>, 두 가지였습니다. 머신러닝 프로젝트는 무엇보다 충분한 데이터가 필요합니다.</p>
         <p>처음에는 접근하기 쉬운 기상 데이터로 내일 날씨를 맞히려고 했습니다. 그런데 이미 익숙한 결과를 다시 만드는 것보다, 날씨가 다른 산업 문제에 어떤 영향을 주는지 연결해 보고 싶었습니다.</p>
@@ -979,7 +1087,7 @@
           </article>
         </div>
       </div>
-      <footer class="deck-footer"><span>5 SOURCES → ONE TRAINING TABLE</span><span class="slide-number" data-current="3" data-total="10"></span></footer>
+      <footer class="deck-footer"><span>5 SOURCES → ONE TRAINING TABLE</span><span class="slide-number" data-current="3" data-total="11"></span></footer>
       <aside class="notes">
         <p>예측의 출발점은 한 파일이 아니라 <strong>5개 공공 데이터 원천</strong>이었습니다. 동서발전의 전국·제주 자료 세 종, 광주 훈련자료, 전력거래소의 지역별 자료를 시간과 지역 기준에 맞춰 합쳤습니다.</p>
         <p>처음 결합한 감독학습 데이터는 1,026,239행이었고, 이용률을 안정적으로 계산해 학습에 사용한 데이터는 845,235행이었습니다. 큰 숫자보다 중요한 점은 서로 다른 데이터의 시간·지역·열 이름을 맞추고 결측과 중복을 정리한 과정입니다.</p>
@@ -1019,7 +1127,7 @@
           </div>
         </div>
       </div>
-      <footer class="deck-footer"><span>UTILIZATION FIRST</span><span class="slide-number" data-current="4" data-total="10"></span></footer>
+      <footer class="deck-footer"><span>UTILIZATION FIRST</span><span class="slide-number" data-current="4" data-total="11"></span></footer>
       <aside class="notes">
         <p>저희 모델의 핵심은 발전량을 바로 맞히지 않고, 먼저 <strong>이용률</strong>을 예측한 것입니다. 이용률은 설비가 가진 최대 능력 가운데 실제로 얼마나 사용되었는지를 퍼센트로 나타낸 값입니다.</p>
         <p>발전소마다 설비 크기가 다르기 때문에 발전량 숫자만 비교하면 큰 발전소의 값이 늘 크게 보입니다. 이용률로 바꾸면 작은 발전소와 큰 발전소를 같은 눈금에서 비교하며 공통 패턴을 배울 수 있습니다.</p>
@@ -1028,9 +1136,74 @@
       </aside>
     </section>
 
+    <section class="slide" data-title="AI 원리">
+      <div class="slide-inner">
+        <p class="kicker">05 · HOW AI LEARNS</p>
+        <h2>AI는 한 번에 정답을 맞히는 게 아니라, <span class="energy">틀린 만큼 계속 고칩니다</span></h2>
+        <div class="ai-principle-layout">
+          <div class="ai-story">
+            <article class="ai-step" data-motion="fade-rise" style="--motion-delay:120ms;--step-color:var(--accent);--step-glow:rgba(122,162,247,.13)">
+              <span class="ai-step-index">01</span>
+              <div>
+                <h3>날씨와 실제 발전 결과를 함께 봅니다</h3>
+                <p>입력 조건과 정답인 이용률을 짝으로 놓고 관계를 찾습니다.</p>
+                <div class="ai-question-row"><span>태양고도</span><span>일사량</span><span>구름</span><span>시간</span></div>
+              </div>
+            </article>
+            <article class="ai-step" data-motion="fade-rise" style="--motion-delay:260ms;--step-color:var(--violet);--step-glow:rgba(187,154,247,.13)">
+              <span class="ai-step-index">02</span>
+              <div>
+                <h3>결정나무가 작은 질문을 던집니다</h3>
+                <p>“일사량이 높은가?”, “구름이 적은가?”처럼 조건을 나누며 첫 예측을 만듭니다.</p>
+                <div class="ai-question-row"><span>YES / NO</span><span>작은 규칙</span><span>첫 예측 34%</span></div>
+              </div>
+            </article>
+            <article class="ai-step" data-motion="fade-rise" style="--motion-delay:400ms;--step-color:var(--energy);--step-glow:rgba(115,218,202,.14)">
+              <span class="ai-step-index">03</span>
+              <div>
+                <h3>다음 나무가 앞의 오차를 보정합니다</h3>
+                <p><strong class="strong">LightGBM(라이트지비엠)</strong>은 1,500개 결정나무의 작은 보정을 합쳐 최종 이용률을 만듭니다.</p>
+              </div>
+            </article>
+          </div>
+
+          <article class="ai-graph-card">
+            <div class="ai-graph-head">
+              <div><span class="eyebrow">GRADIENT BOOSTING</span><h3>나무가 추가될수록 정답에 가까워지는 과정</h3></div>
+              <span class="concept-badge">개념 예시</span>
+            </div>
+            <svg class="boost-chart" data-chart="boosting-convergence" viewBox="0 0 720 390" role="img" aria-label="결정나무가 추가될수록 예측 이용률이 실제 이용률에 가까워지는 개념 그래프">
+              <defs>
+                <linearGradient id="boost-area-gradient" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#73daca" stop-opacity=".28"/><stop offset="1" stop-color="#73daca" stop-opacity="0"/></linearGradient>
+              </defs>
+              <line class="boost-grid" x1="72" y1="90" x2="676" y2="90"/><line class="boost-grid" x1="72" y1="150" x2="676" y2="150"/><line class="boost-grid" x1="72" y1="210" x2="676" y2="210"/><line class="boost-grid" x1="72" y1="270" x2="676" y2="270"/>
+              <line class="boost-axis" x1="72" y1="54" x2="72" y2="308"/><line class="boost-axis" x1="72" y1="308" x2="676" y2="308"/>
+              <text class="boost-label" x="28" y="94">68%</text><text class="boost-label" x="36" y="154">50%</text><text class="boost-label" x="36" y="214">30%</text><text class="boost-label" x="55" y="330">0</text>
+              <line class="boost-target" x1="72" y1="90" x2="676" y2="90"/><text x="652" y="78" fill="#ffc777" font-size="13" font-weight="700" text-anchor="end">실제 이용률 68%</text>
+              <path class="boost-area" d="M92 255 C150 234 186 194 230 170 S315 126 368 116 S480 98 528 94 S610 91 654 90 L654 308 L92 308 Z"/>
+              <path class="boost-line" data-motion="trace" style="--motion-duration:1200ms;--motion-delay:420ms" pathLength="1" d="M92 255 C150 234 186 194 230 170 S315 126 368 116 S480 98 528 94 S610 91 654 90"/>
+              <g data-motion="pop" style="--motion-delay:520ms"><circle class="boost-point" cx="92" cy="255" r="8"/><text class="boost-label" x="92" y="284" text-anchor="middle">첫 예측</text></g>
+              <g data-motion="pop" style="--motion-delay:680ms"><circle class="boost-point" cx="230" cy="170" r="8"/><text class="boost-label" x="230" y="199" text-anchor="middle">1차 보정</text></g>
+              <g data-motion="pop" style="--motion-delay:840ms"><circle class="boost-point" cx="368" cy="116" r="8"/><text class="boost-label" x="368" y="145" text-anchor="middle">반복 학습</text></g>
+              <g data-motion="pop" style="--motion-delay:1000ms"><circle class="boost-point final" cx="654" cy="90" r="10"/><text x="654" y="124" fill="#73daca" font-size="14" font-weight="800" text-anchor="middle">최종 예측</text></g>
+              <text class="boost-label" x="374" y="362" text-anchor="middle">결정나무가 추가되는 방향 →</text>
+            </svg>
+            <div class="ai-equation"><strong>첫 예측</strong><span class="plus">+</span><span>오차 보정</span><span class="plus">+</span><span>오차 보정</span><span class="plus">…</span><strong class="energy">최종 이용률</strong></div>
+          </article>
+        </div>
+      </div>
+      <footer class="deck-footer"><span>SMALL TREES · REPEATED CORRECTION · ONE PREDICTION</span><span class="slide-number" data-current="5" data-total="11"></span></footer>
+      <aside class="notes">
+        <p>여기서는 AI가 어떻게 배우는지 최대한 쉽게 설명드리겠습니다. AI가 발전량을 외우는 것은 아닙니다. 날씨와 시간 같은 입력 옆에 실제 이용률이라는 정답을 함께 보여주고, 둘 사이의 규칙을 찾게 합니다.</p>
+        <p>저희가 사용한 <strong>LightGBM(라이트지비엠)</strong>은 결정나무를 여러 개 이어 붙이는 방식입니다. 각 나무는 “일사량이 높은가?”, “구름이 적은가?”처럼 사람이 이해할 수 있는 작은 질문으로 데이터를 나눕니다.</p>
+        <p>첫 번째 나무의 예측이 정답과 다르면, 다음 나무는 그 차이, 즉 오차를 줄이는 방향으로 보정합니다. 이 과정을 반복하면서 그래프처럼 예측값이 정답에 가까워집니다. 화면의 수치는 이해를 돕기 위한 개념 예시입니다.</p>
+        <p>결국 한 개의 복잡한 판단이 아니라 여러 개의 작은 판단을 합쳐 최종 이용률을 만드는 것입니다. 학습이 끝난 뒤에는 처음 보는 날씨 조건에도 같은 규칙을 적용해 발전량을 예측합니다. 이제 실제로 어떤 값을 입력하는지 보겠습니다.</p>
+      </aside>
+    </section>
+
     <section class="slide" data-title="입력 조건">
       <div class="slide-inner">
-        <p class="kicker">05 · INPUT CONDITIONS</p>
+        <p class="kicker">06 · INPUT CONDITIONS</p>
         <h2>네 가지 조건만 고르면 <span class="energy">예측 준비 완료</span></h2>
         <div class="input-layout">
           <article class="card input-visual" style="--card-glow:rgba(122,162,247,.14)">
@@ -1053,7 +1226,7 @@
           </div>
         </div>
       </div>
-      <footer class="deck-footer"><span>REGION · TIME · CAPACITY · WEATHER</span><span class="slide-number" data-current="5" data-total="10"></span></footer>
+      <footer class="deck-footer"><span>REGION · TIME · CAPACITY · WEATHER</span><span class="slide-number" data-current="6" data-total="11"></span></footer>
       <aside class="notes">
         <p>프로그램을 사용하는 흐름은 단순하게 만들었습니다. 사용자는 먼저 <strong>지역, 날짜와 시간, 설비용량, 기상 조건</strong> 네 가지를 입력합니다.</p>
         <p>지역과 시간은 계절별 태양의 위치를 정하는 기준이 됩니다. 설비용량은 앞에서 예측한 이용률을 실제 발전량으로 바꾸는 데 사용합니다. 기상에는 기온, 습도, 풍속, 일사와 같은 값이 들어갑니다.</p>
@@ -1064,7 +1237,7 @@
 
     <section class="slide" data-title="예측 결과">
       <div class="slide-inner">
-        <p class="kicker">06 · FORECAST OUTPUT</p>
+        <p class="kicker">07 · FORECAST OUTPUT</p>
         <h2>한 시각의 숫자와 <span class="energy">하루 발전 곡선</span>을 함께</h2>
         <div class="forecast-layout">
           <article class="card forecast-chart" style="--card-glow:rgba(115,218,202,.15)">
@@ -1086,7 +1259,7 @@
           </div>
         </div>
       </div>
-      <footer class="deck-footer"><span>HOURLY VALUE + 24H CURVE</span><span class="slide-number" data-current="6" data-total="10"></span></footer>
+      <footer class="deck-footer"><span>HOURLY VALUE + 24H CURVE</span><span class="slide-number" data-current="7" data-total="11"></span></footer>
       <aside class="notes">
         <p>결과 화면에서는 선택한 시각의 예상 발전량과 이용률을 먼저 보여줍니다. 두 숫자를 함께 보면 설비 크기와 실제 활동 정도를 따로 이해할 수 있습니다.</p>
         <p>아래에는 자정 00시부터 다음 자정 24시까지 계산한 곡선을 그립니다. 야간에는 0을 유지하고, 해가 뜬 뒤 올라가 정오 부근에서 가장 높아졌다가 저녁에 다시 0으로 내려가는 흐름을 한눈에 확인할 수 있습니다.</p>
@@ -1097,7 +1270,7 @@
 
     <section class="slide" data-slide="tech-deep-dive" data-title="기술 심화">
       <div class="slide-inner">
-        <p class="kicker">07 · TECH DEEP DIVE</p>
+        <p class="kicker">08 · TECH DEEP DIVE</p>
         <h2>데이터에서 서비스까지, <span class="violet">검증 가능한 파이프라인</span></h2>
         <div class="tech-pipeline">
           <svg class="pipeline-links" viewBox="0 0 1150 230" aria-hidden="true">
@@ -1138,7 +1311,7 @@
           </article>
         </div>
       </div>
-      <footer class="deck-footer"><span>DATA → FEATURES → MODEL → VALIDATE &amp; SERVE</span><span class="slide-number" data-current="7" data-total="10"></span></footer>
+      <footer class="deck-footer"><span>DATA → FEATURES → MODEL → VALIDATE &amp; SERVE</span><span class="slide-number" data-current="8" data-total="11"></span></footer>
       <aside class="notes">
         <p>기술 흐름을 네 단계로 보겠습니다. 먼저 <strong>pandas(판다스)와 NumPy(넘파이)</strong>로 데이터를 읽고 정리했습니다. 쉽게 말하면 모양이 다른 다섯 표를 한 줄씩 비교 가능한 표로 맞춘 과정입니다.</p>
         <p>다음은 피처, 즉 모델에게 주는 학습 단서입니다. 날씨, 달력, 지역, 설비용량에 <strong>solar_elevation</strong>과 <strong>extraterrestrial_radiation</strong>을 추가했습니다. 각각 태양의 높이와 대기 밖에서 기대되는 일사 에너지를 뜻합니다.</p>
@@ -1150,7 +1323,7 @@
 
     <section class="slide" data-title="성능 비교">
       <div class="slide-inner">
-        <p class="kicker">08 · PERFORMANCE</p>
+        <p class="kicker">09 · PERFORMANCE</p>
         <h2>테스트셋에서 이용률 경로의 오차가 <span class="accent">약 77% 감소</span></h2>
         <div class="metrics-layout">
           <article class="hero-metric">
@@ -1180,7 +1353,7 @@
           </article>
         </div>
       </div>
-      <footer class="deck-footer"><span>FINAL TEST SET · NOT A FIELD GUARANTEE</span><span class="slide-number" data-current="8" data-total="10"></span></footer>
+      <footer class="deck-footer"><span>FINAL TEST SET · NOT A FIELD GUARANTEE</span><span class="slide-number" data-current="9" data-total="11"></span></footer>
       <aside class="notes">
         <p>이제 최종 테스트 결과를 보겠습니다. <strong>nMAE(엔엠에이이) 2.66%</strong>는 설비용량을 기준으로 평균 오차를 비교한 값입니다. 숫자가 낮을수록 실제 발전과 가까웠다는 뜻입니다.</p>
         <p><strong>MAE(엠에이이)</strong>는 평균적으로 얼마나 벗어났는지 보여줍니다. 이용률 방식은 14.05MWh(메가와트시), 발전량 직접 예측은 61.21MWh(메가와트시)여서 오차가 약 77% 줄었습니다.</p>
@@ -1191,7 +1364,7 @@
 
     <section class="slide" data-title="한계와 확장">
       <div class="slide-inner">
-        <p class="kicker">09 · LIMITS &amp; NEXT</p>
+        <p class="kicker">10 · LIMITS &amp; NEXT</p>
         <h2>한계를 숨기지 않을 때 <span class="energy">확장 방향</span>이 보입니다</h2>
         <div class="limit-grid">
           <article class="card limit-card" style="--card-glow:rgba(247,118,142,.14)">
@@ -1208,7 +1381,7 @@
           </article>
         </div>
       </div>
-      <footer class="deck-footer"><span>CLEAR LIMITS · RESPONSIBLE EXPANSION</span><span class="slide-number" data-current="9" data-total="10"></span></footer>
+      <footer class="deck-footer"><span>CLEAR LIMITS · RESPONSIBLE EXPANSION</span><span class="slide-number" data-current="10" data-total="11"></span></footer>
       <aside class="notes">
         <p>현재 한계도 솔직히 말씀드리겠습니다. 첫째, 학습 데이터가 안정적으로 연결된 일부 지역을 중심으로 만들었기 때문에 아직 전국 어디서나 같은 품질로 예측하는 모델은 아닙니다. 광주 자료는 발전량 단위가 명시되지 않았고, 전력거래소 자료는 발전량이 아니라 거래량이라는 정의 차이도 있습니다.</p>
         <p>둘째, 사용자의 미입력과 관계없이 데모가 직접 받지 않는 <strong>snowfall, wind_direction, extra_solar_radiation</strong> 같은 일부 학습 피처가 있습니다. 파이프라인은 이 값을 중앙값으로 대치하고, 결과 화면에서 경고 표시로 알려 줍니다.</p>
@@ -1228,14 +1401,14 @@
                 <g data-motion="pop" style="--motion-delay:1050ms" stroke="#73daca" stroke-width="2"><rect x="258" y="16" width="48" height="58" rx="7" fill="rgba(115,218,202,.08)"/><path d="M268 59V48m10 11V37m10 22V30m10 29V42"/><path d="M268 25h18" stroke="#ff9e64"/></g>
               </svg>
             </div>
-            <p class="kicker">10 · ONE LAST MESSAGE</p>
+            <p class="kicker">11 · ONE LAST MESSAGE</p>
             <h2>공공 데이터를<br><span class="cover-title-mark">검증 가능한 예측 경험</span>으로 연결했습니다</h2>
             <p class="lede" style="margin-inline:auto">데이터를 정리하고, 이용률을 예측하고, 누구나 확인할 수 있는 화면까지 완성했습니다.</p>
             <div class="thanks" data-motion="fade-rise" style="--motion-delay:1180ms">감사합니다 · Q&amp;A</div>
           </div>
         </div>
       </div>
-      <footer class="deck-footer"><span>SOLARCAST AI · END</span><span class="slide-number" data-current="10" data-total="10"></span></footer>
+      <footer class="deck-footer"><span>SOLARCAST AI · END</span><span class="slide-number" data-current="11" data-total="11"></span></footer>
       <aside class="notes">
         <p>정리하면, 저희는 다섯 개 공공 데이터를 정리하고, 발전량 대신 이용률을 먼저 예측한 뒤, 설비용량을 곱해 최종 결과를 만들었습니다.</p>
         <p>그 과정에서 모델 정확도만큼 데이터 기준을 맞추는 일, 시간 순서를 지켜 검증하는 일, 사용자가 이해할 수 있는 화면으로 설명하는 일이 중요하다는 것을 배웠습니다.</p>

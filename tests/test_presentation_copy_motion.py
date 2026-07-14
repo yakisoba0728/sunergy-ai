@@ -56,7 +56,7 @@ def test_every_slide_has_svg_and_replayable_motion_hooks():
     parser = MotionDeckParser()
     parser.feed(html)
 
-    assert len(parser.slides) == 10
+    assert len(parser.slides) == 11
     assert all(slide["svgs"] >= 1 for slide in parser.slides)
     assert 'data-count-to="68"' in html
     assert 'data-count-to="2.66"' in html
@@ -99,12 +99,12 @@ def test_svg_charts_keep_geometry_and_avoid_overlapping_decoration():
     assert len(re.findall(r'<circle[^>]*data-motion="traveler"', html)) == 4
 
 
-def test_copy_is_an_eight_minute_ten_slide_deck_with_real_technical_content():
+def test_copy_is_an_eight_minute_eleven_slide_deck_with_real_technical_content():
     html = PRESENTATION.read_text(encoding="utf-8")
 
-    assert len(re.findall(r'<section class="slide\b', html)) == 10
-    assert html.count('<aside class="notes">') == 10
-    assert html.count('data-total="10"') == 10
+    assert len(re.findall(r'<section class="slide\b', html)) == 11
+    assert html.count('<aside class="notes">') == 11
+    assert html.count('data-total="11"') == 11
     assert 'data-slide="tech-deep-dive"' in html
 
     required_facts = (
@@ -121,18 +121,20 @@ def test_copy_is_an_eight_minute_ten_slide_deck_with_real_technical_content():
 
     notes = " ".join(re.findall(r'<aside class="notes">(.*?)</aside>', html, re.S))
     note_words = re.findall(r'[가-힣A-Za-z0-9²%.±]+', re.sub(r'<[^>]+>', ' ', notes))
-    assert 650 <= len(note_words) <= 950
+    assert 650 <= len(note_words) <= 1100
 
 
 def test_copy_has_exact_per_slide_structure_and_technical_deep_dive():
+    html = PRESENTATION.read_text(encoding="utf-8")
     parser = MotionDeckParser()
-    parser.feed(PRESENTATION.read_text(encoding="utf-8"))
+    parser.feed(html)
 
     assert [slide["title"] for slide in parser.slides] == [
         "소개",
         "주제 선정",
         "공공 데이터",
         "핵심 아이디어",
+        "AI 원리",
         "입력 조건",
         "예측 결과",
         "기술 심화",
@@ -142,10 +144,12 @@ def test_copy_has_exact_per_slide_structure_and_technical_deep_dive():
     ]
     assert all(slide["notes"] == 1 for slide in parser.slides)
     assert all(slide["svgs"] >= 1 for slide in parser.slides)
-    assert [slide["current"] for slide in parser.slides] == [str(i) for i in range(1, 11)]
-    assert all(slide["total"] == "10" for slide in parser.slides)
-    assert parser.slides[6]["data_slide"] == "tech-deep-dive"
-    assert parser.slides[6]["tech_stages"] == 4
+    assert [slide["current"] for slide in parser.slides] == [str(i) for i in range(1, 12)]
+    assert all(slide["total"] == "11" for slide in parser.slides)
+    assert parser.slides[7]["data_slide"] == "tech-deep-dive"
+    assert parser.slides[7]["tech_stages"] == 4
+    assert 'data-chart="boosting-convergence"' in html
+    assert all(term in html for term in ("결정나무", "오차를 보정", "LightGBM", "1,500개"))
 
 
 def test_copy_describes_real_preprocessing_imputation_and_full_day_curve():
