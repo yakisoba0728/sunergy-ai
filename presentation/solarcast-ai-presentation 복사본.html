@@ -109,11 +109,13 @@
     @keyframes solar-breathe { 0%,100% { opacity:.88; filter:drop-shadow(0 0 14px rgba(255,158,100,.48)); } 50% { opacity:1; filter:drop-shadow(0 0 30px rgba(255,158,100,.85)); } }
     @keyframes fill-gauge { from { stroke-dashoffset:100; } to { stroke-dashoffset:32; } }
     @keyframes chip-highlight { 0%,100% { border-color:var(--line); } 50% { border-color:var(--sun); box-shadow:0 0 24px rgba(255,158,100,.18); } }
+    @keyframes traveler-show { from { opacity:0; } to { opacity:1; } }
 
     [data-motion="trace"] { stroke-dasharray:1; stroke-dashoffset:1; }
     [data-motion="grow-y"] { transform:scaleY(0); transform-box:fill-box; transform-origin:center bottom; }
     [data-motion="grow-x"] { transform:scaleX(0); transform-origin:left center; }
     [data-motion="pop"], [data-motion="fade-rise"] { opacity:0; }
+    [data-motion="traveler"] { opacity:0; }
     .slide.motion-ready [data-motion="trace"] { animation:trace-svg var(--motion-duration,900ms) ease forwards var(--motion-delay,0ms); }
     .slide.motion-ready [data-motion="grow-y"] { animation:grow-y 620ms cubic-bezier(.2,.8,.2,1) forwards var(--motion-delay,0ms); }
     .slide.motion-ready [data-motion="grow-x"] { animation:grow-x 720ms cubic-bezier(.2,.8,.2,1) forwards var(--motion-delay,0ms); }
@@ -123,6 +125,7 @@
     .slide.motion-ready [data-motion="orbit"] { animation:orbit-spin 8s linear infinite; }
     .slide.motion-ready [data-motion="solar-breathe"] { animation:solar-breathe 3.2s ease-in-out infinite; }
     .slide.motion-ready [data-motion="highlight"] { animation:chip-highlight 850ms ease 720ms 1; }
+    .slide.motion-ready [data-motion="traveler"] { animation:traveler-show 120ms linear forwards var(--motion-delay,0ms); }
 
     .slide-inner {
       position: relative;
@@ -508,8 +511,8 @@
     .metric-chip { flex: 1; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--line); background: rgba(255,255,255,.025); }
     .metric-chip strong { display: block; color: var(--text-strong); font-size: clamp(16px, 1.3vw, 24px); }
     .metric-chip span { color: var(--muted); font-size: clamp(10px, .73vw, 13px); }
-    .reduction-viz { width:100%; height:48px; margin:18px 0 -4px; overflow:visible; }
-    .reduction-viz path { fill:none; stroke:var(--sun); stroke-width:2; }
+    .metric-chip.with-icon { position:relative; padding-right:52px; }
+    .trend-icon { position:absolute; right:14px; top:50%; width:26px; height:26px; transform:translateY(-50%); }
 
     /* Slide 6 */
     .learning-pipeline {
@@ -522,7 +525,7 @@
     }
     .learning-step { position:relative; z-index:2; min-height: clamp(150px, 17vh, 230px); }
     .pipeline-links { position:absolute; inset:0; z-index:1; width:100%; height:100%; overflow:visible; pointer-events:none; }
-    .pipeline-links path { fill:none; stroke:var(--energy); stroke-width:1.2; }
+    .pipeline-links path { fill:none; stroke:var(--energy); stroke-width:2.5; }
     .pipeline-links circle { fill:var(--sun); filter:drop-shadow(0 0 5px var(--sun)); }
     .step-no { display: block; margin-bottom: 20px; color: var(--faint); font: 700 clamp(11px, .8vw, 15px) var(--font-mono); }
     .now-next {
@@ -728,12 +731,12 @@
             </div>
             <h3>믿을 수 있는 데이터</h3>
             <p>공공 기상 데이터는 접근하기 쉽고, 시간·지역별로 꾸준히 쌓여 있어 머신러닝 프로젝트의 좋은 출발점이었습니다.</p>
-            <svg class="micro-bars" viewBox="0 0 240 54" preserveAspectRatio="none" aria-label="시간에 따라 축적되는 기상 데이터 막대">
-              <path class="grid" d="M0 53H240"/>
-              <rect data-motion="grow-y" style="--motion-delay:220ms" x="8" y="30" width="38" height="24" fill="#7aa2f7"/>
-              <rect data-motion="grow-y" style="--motion-delay:300ms" x="68" y="20" width="38" height="34" fill="#73daca"/>
-              <rect data-motion="grow-y" style="--motion-delay:380ms" x="128" y="10" width="38" height="44" fill="#bb9af7"/>
-              <rect data-motion="grow-y" style="--motion-delay:460ms" x="188" y="2" width="38" height="52" fill="#ffc777"/>
+            <svg class="micro-bars" viewBox="0 0 400 54" aria-label="시간에 따라 축적되는 기상 데이터 막대">
+              <path class="grid" d="M0 53H400"/>
+              <rect data-motion="grow-y" style="--motion-delay:220ms" x="16" y="30" width="64" height="24" fill="#7aa2f7"/>
+              <rect data-motion="grow-y" style="--motion-delay:300ms" x="117" y="20" width="64" height="34" fill="#73daca"/>
+              <rect data-motion="grow-y" style="--motion-delay:380ms" x="218" y="10" width="64" height="44" fill="#bb9af7"/>
+              <rect data-motion="grow-y" style="--motion-delay:460ms" x="319" y="2" width="64" height="52" fill="#ffc777"/>
             </svg>
             <span class="reason-tag">DATA RELIABILITY</span>
           </article>
@@ -745,9 +748,9 @@
             </div>
             <h3>실제로 쓰이는 주제</h3>
             <p>단순한 날씨 예측에서 한 단계 더 나아가, 기상과 밀접하면서 산업 활용성도 높은 발전량 예측을 선택했습니다.</p>
-            <svg class="micro-bars" viewBox="0 0 240 54" preserveAspectRatio="none" aria-label="날씨 데이터가 태양광 발전 예측으로 연결되는 흐름">
-              <path data-motion="trace" style="--motion-delay:620ms;--motion-duration:760ms" pathLength="1" d="M8 45 C54 45 62 16 112 18 S176 42 232 8" fill="none" stroke="#ff9e64" stroke-width="4" stroke-linecap="round"/>
-              <circle data-motion="pop" style="--motion-delay:1280ms" cx="232" cy="8" r="6" fill="#73daca"/>
+            <svg class="micro-bars" viewBox="0 0 400 54" aria-label="날씨 데이터가 태양광 발전 예측으로 연결되는 흐름">
+              <path data-motion="trace" style="--motion-delay:620ms;--motion-duration:760ms" pathLength="1" d="M8 45 C90 45 112 16 192 18 S304 42 392 8" fill="none" stroke="#ff9e64" stroke-width="4" stroke-linecap="round"/>
+              <circle data-motion="pop" style="--motion-delay:1280ms" cx="392" cy="8" r="6" fill="#73daca"/>
             </svg>
             <span class="reason-tag" style="color:var(--sun)">REAL-WORLD VALUE</span>
           </article>
@@ -791,12 +794,12 @@
               <h3>24시간 결과</h3>
             </div>
             <div class="mini-chart" aria-label="아침부터 낮까지 상승하고 저녁에 감소하는 발전량 곡선">
-              <svg viewBox="0 0 300 110" preserveAspectRatio="none">
+              <svg viewBox="0 0 300 110">
                 <defs><linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#73daca" stop-opacity=".5"/><stop offset="1" stop-color="#73daca" stop-opacity="0"/></linearGradient></defs>
                 <path class="chart-area-fill" d="M0 98 C35 98 52 94 72 78 C96 57 109 29 143 20 C176 11 198 30 219 56 C240 80 254 96 300 98 L300 110 L0 110Z" fill="url(#area)"/>
                 <path data-motion="trace" style="--motion-duration:1100ms;--motion-delay:120ms" pathLength="1" d="M0 98 C35 98 52 94 72 78 C96 57 109 29 143 20 C176 11 198 30 219 56 C240 80 254 96 300 98" fill="none" stroke="#73daca" stroke-width="5" stroke-linecap="round"/>
                 <circle data-motion="pop" style="--motion-delay:1050ms" cx="143" cy="20" r="6" fill="#ff9e64"/>
-                <circle class="energy-traveler" r="4" fill="#ffc777">
+                <circle class="energy-traveler" data-motion="traveler" style="--motion-delay:180ms" r="4" fill="#ffc777">
                   <animateMotion begin="indefinite" data-begin-delay="180" dur="1.15s" fill="freeze" path="M0 98 C35 98 52 94 72 78 C96 57 109 29 143 20 C176 11 198 30 219 56 C240 80 254 96 300 98"/>
                 </circle>
               </svg>
@@ -877,13 +880,12 @@
               <div class="bar-label"><strong>발전량을 직접 예측</strong><span>61.21 MWh</span></div>
               <div class="bar-track"><div class="bar-fill base" data-motion="grow-x" style="--motion-delay:420ms"></div></div>
             </div>
-            <svg class="reduction-viz" viewBox="0 0 520 48" preserveAspectRatio="none" aria-label="직접 예측 대비 오차가 77퍼센트 감소한 흐름">
-              <path data-motion="trace" style="--motion-delay:640ms;--motion-duration:760ms" pathLength="1" d="M12 12 C145 12 202 38 328 38 H500"/>
-              <circle data-motion="pop" style="--motion-delay:1240ms" cx="500" cy="38" r="6" fill="#73daca"/>
-            </svg>
             <div class="secondary-metrics">
               <div class="metric-chip"><strong>R² 0.9518</strong><span>전체 변화 설명력</span></div>
-              <div class="metric-chip" data-motion="highlight"><strong>약 77% ↓</strong><span>직접 예측 대비 MAE 감소</span></div>
+              <div class="metric-chip with-icon" data-motion="highlight">
+                <strong>약 77% ↓</strong><span>직접 예측 대비 MAE 감소</span>
+                <svg class="trend-icon" viewBox="0 0 24 24" aria-hidden="true"><path data-motion="trace" style="--motion-delay:720ms" pathLength="1" d="M4 6v12h16M7 9l4 4 7-7M14 6h4v4" fill="none" stroke="#73daca" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </div>
             </div>
           </article>
         </div>
@@ -901,11 +903,11 @@
         <p class="kicker">05 · WHAT WE LEARNED</p>
         <h2>배운 기술을 <span class="energy">하나의 작동하는 프로그램</span>으로</h2>
         <div class="learning-pipeline">
-          <svg class="pipeline-links" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-            <path data-motion="trace" style="--motion-delay:180ms;--motion-duration:520ms" pathLength="1" d="M31.5 50H35"/>
-            <path data-motion="trace" style="--motion-delay:520ms;--motion-duration:520ms" pathLength="1" d="M65 50H68.5"/>
-            <circle r=".7"><animateMotion begin="indefinite" data-begin-delay="260" dur=".6s" fill="freeze" path="M31.5 50H35"/></circle>
-            <circle r=".7"><animateMotion begin="indefinite" data-begin-delay="620" dur=".6s" fill="freeze" path="M65 50H68.5"/></circle>
+          <svg class="pipeline-links" viewBox="0 0 1150 230" aria-hidden="true">
+            <path data-motion="trace" style="--motion-delay:180ms;--motion-duration:520ms" pathLength="1" d="M367 115H391"/>
+            <path data-motion="trace" style="--motion-delay:520ms;--motion-duration:520ms" pathLength="1" d="M758 115H782"/>
+            <circle data-motion="traveler" style="--motion-delay:260ms" r="4"><animateMotion begin="indefinite" data-begin-delay="260" dur=".6s" fill="freeze" path="M367 115H391"/></circle>
+            <circle data-motion="traveler" style="--motion-delay:620ms" r="4"><animateMotion begin="indefinite" data-begin-delay="620" dur=".6s" fill="freeze" path="M758 115H782"/></circle>
           </svg>
           <article class="card learning-step">
             <span class="step-no">01 · DATA</span>
@@ -964,7 +966,7 @@
                   <path d="M25 6v5M25 29v5M11 20h5M34 20h5" stroke="#ffc777"/>
                 </g>
                 <path class="closing-energy" data-motion="trace" style="--motion-delay:360ms;--motion-duration:900ms" pathLength="1" d="M112 48 C150 48 164 24 200 24 S244 48 260 48"/>
-                <circle class="energy-traveler" r="5" fill="#ff9e64"><animateMotion begin="indefinite" data-begin-delay="440" dur="1s" fill="freeze" path="M112 48 C150 48 164 24 200 24 S244 48 260 48"/></circle>
+                <circle class="energy-traveler" data-motion="traveler" style="--motion-delay:440ms" r="5" fill="#ff9e64"><animateMotion begin="indefinite" data-begin-delay="440" dur="1s" fill="freeze" path="M112 48 C150 48 164 24 200 24 S244 48 260 48"/></circle>
                 <g data-motion="pop" style="--motion-delay:1050ms" stroke="#73daca" stroke-width="2">
                   <rect x="258" y="16" width="48" height="58" rx="7" fill="rgba(115,218,202,.08)"/>
                   <path d="M268 59V48m10 11V37m10 22V30m10 29V42"/>
