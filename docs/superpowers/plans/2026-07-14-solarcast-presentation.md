@@ -112,7 +112,7 @@ Slide 6: 40–45 seconds — learned technologies, current limitation, expansion
 Slide 7: 20–30 seconds — one-sentence summary and thanks
 ```
 
-The combined script should be approximately 650–800 Korean spacing-separated tokens and should not include stiff transitions such as `따라서`, `그러나`, or `이상으로 설명드린 바와 같이`.
+The combined script should be approximately 400–520 Korean spacing-separated tokens and should not include stiff transitions such as `따라서`, `그러나`, or `이상으로 설명드린 바와 같이`.
 
 - [ ] **Step 5: Inline the visual system and responsive slide layout**
 
@@ -266,11 +266,11 @@ total = sum(counts)
 print("per-slide:", counts)
 print("total:", total)
 assert len(counts) == 7
-assert 650 <= total <= 800, total
+assert 400 <= total <= 520, total
 PY
 ```
 
-Expected: seven per-slide counts and a total between `650` and `800`. If normal spoken rehearsal exceeds five minutes, shorten examples before deleting any required transition or metric explanation.
+Expected: seven per-slide counts and a total between `400` and `520`. If normal spoken rehearsal exceeds five minutes, shorten examples before deleting any required transition or metric explanation.
 
 - [ ] **Step 10: Run repository regression checks and commit**
 
