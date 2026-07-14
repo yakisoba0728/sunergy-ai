@@ -1,5 +1,7 @@
 from html.parser import HTMLParser
 from pathlib import Path
+import base64
+import hashlib
 import re
 
 
@@ -169,7 +171,7 @@ def test_copy_describes_real_preprocessing_imputation_and_full_day_curve():
     assert all(f'>{hour}</text>' in html for hour in ("00", "06", "12", "18", "24"))
 
 
-def test_cover_introduces_all_three_team_members_with_local_portraits():
+def test_cover_introduces_all_three_team_members_with_embedded_portraits():
     html = PRESENTATION.read_text(encoding="utf-8")
     slides = re.findall(r'<section class="slide\b[^>]*>(.*?)</section>', html, re.S)
     cover = slides[0]
@@ -177,7 +179,6 @@ def test_cover_introduces_all_three_team_members_with_local_portraits():
 
     expected_members = (
         (
-            "assets/team/jang-wonjun.jpg",
             "장원준 프로필 사진",
             "팀장",
             "장원준",
@@ -185,7 +186,6 @@ def test_cover_introduces_all_three_team_members_with_local_portraits():
             "portrait-jang",
         ),
         (
-            "assets/team/lee-juhan.jpg",
             "이주한 프로필 사진",
             "팀원",
             "이주한",
@@ -193,7 +193,6 @@ def test_cover_introduces_all_three_team_members_with_local_portraits():
             "portrait-lee",
         ),
         (
-            "assets/team/kim-donghyeok.jpg",
             "김동혁 프로필 사진",
             "팀원",
             "김동혁",
@@ -201,11 +200,6 @@ def test_cover_introduces_all_three_team_members_with_local_portraits():
             "portrait-kim",
         ),
     )
-
-    for src, *_ in expected_members:
-        asset = PRESENTATION.parent / src
-        assert asset.is_file()
-        assert asset.stat().st_size < 500 * 1024
 
     assert cover.count('class="team-roster"') == 1
     assert cover.count('class="team-member"') == 3
@@ -215,6 +209,7 @@ def test_cover_introduces_all_three_team_members_with_local_portraits():
     assert sum(slide.count('class="solar-visual') for slide in slides[1:]) == 0
 
     actual_members = []
+    portrait_hashes = []
     for card in cards:
         image = re.search(r'<img class="([^"]+)" src="([^"]+)" alt="([^"]+)">', card)
         role = re.search(r'<span class="team-role">([^<]+)</span>', card)
@@ -226,9 +221,17 @@ def test_cover_introduces_all_three_team_members_with_local_portraits():
             class_name for class_name in image_classes.split() if class_name.startswith("portrait-")
         )
         assert "team-portrait" in image_classes.split()
-        actual_members.append((src, alt, role.group(1), name.group(1), duty.group(1), portrait_class))
+        assert src.startswith("data:image/jpeg;base64,")
+        portrait = base64.b64decode(src.removeprefix("data:image/jpeg;base64,"), validate=True)
+        assert portrait.startswith(b"\xff\xd8\xff")
+        assert portrait.endswith(b"\xff\xd9")
+        assert 50 * 1024 < len(portrait) < 500 * 1024
+        portrait_hashes.append(hashlib.sha256(portrait).hexdigest())
+        actual_members.append((alt, role.group(1), name.group(1), duty.group(1), portrait_class))
 
     assert actual_members == list(expected_members)
+    assert len(set(portrait_hashes)) == 3
+    assert "assets/team/" not in cover
 
     portrait_css = re.search(r'\.team-portrait\s*\{(.*?)\}', html, re.S)
     assert portrait_css and "object-fit: cover" in portrait_css.group(1)
