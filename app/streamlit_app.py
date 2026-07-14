@@ -1,3 +1,5 @@
+"""SolarCast AI의 24시간 예측과 모델 진단을 제공하는 Streamlit 화면."""
+
 from __future__ import annotations
 
 import sys
@@ -39,6 +41,7 @@ GRID = "#e5e7eb"
 
 @st.cache_resource(show_spinner=False)
 def _resolve_bundle() -> tuple[dict, str]:
+    """이용률 모델을 우선해 사용 가능한 번들을 한 번만 로드한다."""
     candidates = [
         ROOT / "models" / "solarcast_utilization_model.pkl",
         ROOT / "models" / "solarcast_generation_model.pkl",
@@ -50,6 +53,7 @@ def _resolve_bundle() -> tuple[dict, str]:
 
 
 def _load_metrics() -> dict:
+    """학습 산출 지표를 읽고 파일이 없으면 빈 화면용 사전을 반환한다."""
     path = ROOT / "outputs" / "metrics.json"
     if not path.exists():
         return {}
@@ -57,6 +61,7 @@ def _load_metrics() -> dict:
 
 
 def _metrics_frame(metrics: dict) -> pd.DataFrame:
+    """중첩된 metrics.json을 모델별 비교 차트용 행 구조로 바꾼다."""
     rows = []
     named = [
         ("이용률 경로", metrics.get("utilization_model", {}).get("generation_metrics", {})),
@@ -78,6 +83,7 @@ def _metrics_frame(metrics: dict) -> pd.DataFrame:
 
 @st.cache_data(show_spinner=False)
 def _load_table(path: str, columns: tuple[str, ...] | None = None) -> pd.DataFrame:
+    """큰 산출물에서는 필요한 열만 읽어 Streamlit 재실행 비용을 줄인다."""
     table_path = ROOT / path
     if not table_path.exists():
         return pd.DataFrame()
@@ -85,6 +91,7 @@ def _load_table(path: str, columns: tuple[str, ...] | None = None) -> pd.DataFra
 
 
 def _prepare_axis(ax, title: str, subtitle: str | None = None) -> None:
+    """모든 matplotlib 차트에 공통 대시보드 스타일을 적용한다."""
     ax.set_title(title, loc="left", fontsize=13, fontweight="bold", color=INK, pad=16)
     if subtitle:
         ax.text(0, 1.02, subtitle, transform=ax.transAxes, fontsize=9, color="#6b7280")
@@ -97,6 +104,7 @@ def _prepare_axis(ax, title: str, subtitle: str | None = None) -> None:
 
 
 def _render_day_curve(day_prediction: pd.DataFrame, selected_hour: int) -> None:
+    """24시간 예측 곡선에 사용자가 선택한 시각을 강조해 표시한다."""
     hours = day_prediction["datetime"].dt.hour
     predicted = day_prediction["predicted_generation_mwh"]
     fig, ax = plt.subplots(figsize=(10, 4.2), dpi=150)
@@ -118,6 +126,7 @@ def _render_day_curve(day_prediction: pd.DataFrame, selected_hour: int) -> None:
 
 
 def _render_model_comparison(metric_frame: pd.DataFrame) -> None:
+    """모델별 오차와 설명력을 서로 다른 축에 나란히 그린다."""
     ordered = metric_frame.sort_values("MAE", ascending=True).reset_index(drop=True)
     fig, axes = plt.subplots(1, 2, figsize=(10, 3.6), dpi=150)
     y = range(len(ordered))
@@ -138,6 +147,7 @@ def _render_model_comparison(metric_frame: pd.DataFrame) -> None:
 
 
 def _render_hour_errors(hour_errors: pd.DataFrame) -> None:
+    """일출·일몰 전후 패턴을 확인할 수 있도록 시간대별 오차를 그린다."""
     fig, ax = plt.subplots(figsize=(10, 3.8), dpi=150)
     ax.bar(hour_errors["hour"], hour_errors["mae"], color=BLUE, alpha=0.85, label="MAE")
     ax.plot(hour_errors["hour"], hour_errors["rmse"], color=GOLD, linewidth=2.4, marker="o", markersize=3.5, label="RMSE")
@@ -150,6 +160,7 @@ def _render_hour_errors(hour_errors: pd.DataFrame) -> None:
 
 
 def _render_region_errors(region_errors: pd.DataFrame) -> None:
+    """지역별 MAE 막대와 RMSE 점을 같은 축에 비교한다."""
     ordered = region_errors.sort_values("mae", ascending=True)
     fig, ax = plt.subplots(figsize=(9, 4.4), dpi=150)
     ax.barh(ordered["region"], ordered["mae"], color=BLUE, alpha=0.9, label="MAE")
@@ -161,6 +172,7 @@ def _render_region_errors(region_errors: pd.DataFrame) -> None:
 
 
 def _render_prediction_lines(sample: pd.DataFrame) -> None:
+    """최근 테스트 구간의 실제 발전량과 예측 발전량을 겹쳐 그린다."""
     fig, ax = plt.subplots(figsize=(10, 4.2), dpi=150)
     ax.plot(sample["datetime"], sample["actual_generation_mwh"], color=INK, linewidth=1.6, label="실제")
     ax.plot(sample["datetime"], sample["predicted_generation_mwh"], color=BLUE, linewidth=1.8, alpha=0.9, label="예측")
@@ -180,6 +192,7 @@ def _render_prediction_lines(sample: pd.DataFrame) -> None:
 
 
 def _render_metadata_caption(bundle: dict, bundle_name: str) -> None:
+    """현재 서비스 중인 모델의 파일·버전·학습 범위를 표시한다."""
     metadata = bundle.get("metadata") or {}
     parts = [f"사용 모델: {bundle.get('estimator', 'unknown')} ({bundle_name})"]
     if metadata:
@@ -195,6 +208,7 @@ def _render_metadata_caption(bundle: dict, bundle_name: str) -> None:
 
 
 def _inject_styles() -> None:
+    """Streamlit 기본 요소를 밝은 SolarCast 대시보드 스타일로 재정의한다."""
     st.markdown(
         """
         <style>
@@ -258,6 +272,7 @@ def _inject_styles() -> None:
 
 
 def _render_quality_strip(metrics: dict) -> None:
+    """대표 품질 지표 네 개를 상단 요약 띠로 표시한다."""
     utilization = metrics.get("utilization_model", {})
     generation = utilization.get("generation_metrics", {})
     service = utilization.get("service_metrics", {})
@@ -279,6 +294,7 @@ def _render_quality_strip(metrics: dict) -> None:
 
 
 def _render_metric_charts() -> None:
+    """저장된 평가 산출물이 있을 때 모델·시간·지역별 진단을 순서대로 그린다."""
     metrics = _load_metrics()
     metric_frame = _metrics_frame(metrics)
     if metric_frame.empty:
@@ -336,6 +352,7 @@ def _render_metric_charts() -> None:
         _render_prediction_lines(sample)
 
 
+# Streamlit은 위젯 변경마다 파일을 다시 실행하므로, 위의 캐시 함수가 모델과 표를 재사용한다.
 st.set_page_config(page_title="SolarCast AI", layout="wide", initial_sidebar_state="collapsed")
 _inject_styles()
 
@@ -358,6 +375,7 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
+# 왼쪽은 입력, 오른쪽은 결과로 고정해 예측 조건과 변화를 한 화면에서 비교한다.
 input_col, result_col = st.columns([0.8, 2.2], gap="large")
 
 with input_col:
@@ -404,6 +422,7 @@ with input_col:
             unsafe_allow_html=True,
         )
 
+# 한 시각만 선택해도 하루 전체를 예측해 선택 시각과 일 발전량을 함께 보여 준다.
 day_rows = build_hourly_rows(region, selected_date, capacity_mw, weather)
 try:
     day_prediction = predict_generation(BUNDLE, day_rows)
@@ -443,6 +462,7 @@ else:
                 for warning in warnings:
                     st.warning(warning)
 
+# 운영 예측과 오프라인 평가를 분리해 기본 화면은 단순하게 유지한다.
 with st.expander("상세 모델 분석 보기"):
     _render_metric_charts()
     _render_metadata_caption(BUNDLE, BUNDLE_NAME)

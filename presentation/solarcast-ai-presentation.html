@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>SolarCast AI · 5분 프로젝트 발표</title>
+  <style>
+    :root {
+      --ink: #181d26;
+      --body: #333840;
+      --muted: #41454d;
+      --hairline: #dddddd;
+      --border-strong: #9297a0;
+      --canvas: #ffffff;
+      --surface-soft: #f8fafc;
+      --surface-strong: #e0e2e6;
+      --signature-coral: #aa2d00;
+      --signature-forest: #0a2e0e;
+      --signature-cream: #f5e9d4;
+      --signature-peach: #fcab79;
+      --signature-mint: #a8d8c4;
+      --signature-yellow: #f4d35e;
+      --signature-mustard: #d9a441;
+      --coral-soft: #f7e7df;
+      --mint-soft: #e5f2ed;
+      --forest-soft: #e8efe9;
+      --yellow-soft: #fbf4d6;
+      --panel: #fbfcfd;
+      --font: "Avenir Next", "Apple SD Gothic Neo", "Noto Sans KR", Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --mono: "SFMono-Regular", Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; }
+    body {
+      overflow: hidden;
+      background: var(--surface-strong);
+      color: var(--ink);
+      font-family: var(--font);
+      word-break: keep-all;
+      -webkit-font-smoothing: antialiased;
+    }
+    button { font: inherit; }
+    .deck { position: fixed; inset: 0; display: grid; place-items: center; }
+    .slide {
+      position: absolute;
+      width: min(100vw, calc(100vh * 16 / 9));
+      height: min(100vh, calc(100vw * 9 / 16));
+      aspect-ratio: 16 / 9;
+      display: none;
+      overflow: hidden;
+      padding: clamp(44px, 5vw, 96px);
+      border: 1px solid var(--hairline);
+      isolation: isolate;
+    }
+    .slide.is-active { display: flex; flex-direction: column; animation: slide-in 360ms cubic-bezier(.2,.7,.2,1) both; }
+    .slide-inner { position: relative; z-index: 2; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+    .surface-white { background: var(--canvas); color: var(--ink); }
+
+    h1, h2, h3, p { margin-top: 0; }
+    h1 {
+      margin-bottom: clamp(20px, 2vw, 36px);
+      font-size: clamp(44px, 5.4vw, 104px);
+      font-weight: 450;
+      line-height: 1.06;
+      letter-spacing: -.045em;
+    }
+    h2 {
+      margin-bottom: clamp(24px, 2.6vw, 46px);
+      font-size: clamp(34px, 3.7vw, 70px);
+      font-weight: 450;
+      line-height: 1.12;
+      letter-spacing: -.035em;
+    }
+    h3 { margin-bottom: 10px; font-size: clamp(18px, 1.5vw, 28px); font-weight: 500; line-height: 1.25; }
+    .kicker {
+      margin: 0 0 clamp(14px, 1.6vw, 26px);
+      font: 500 clamp(10px, .8vw, 14px)/1.4 var(--mono);
+      letter-spacing: .15em;
+      text-transform: uppercase;
+      opacity: .74;
+    }
+    .lede { max-width: 980px; color: var(--muted); font-size: clamp(16px, 1.3vw, 24px); line-height: 1.55; }
+    .muted { color: var(--muted); }
+    .mono { font-family: var(--mono); }
+    .label { font-size: clamp(10px, .75vw, 14px); font-weight: 500; letter-spacing: .08em; text-transform: uppercase; }
+    .hairline { height: 1px; background: currentColor; opacity: .3; }
+
+    .deck-footer {
+      position: absolute;
+      left: clamp(44px, 5vw, 96px);
+      right: clamp(44px, 5vw, 96px);
+      bottom: clamp(24px, 2.2vw, 42px);
+      display: flex;
+      justify-content: space-between;
+      color: inherit;
+      font: 500 clamp(9px, .7vw, 13px)/1.2 var(--mono);
+      letter-spacing: .08em;
+      opacity: .52;
+      z-index: 5;
+    }
+    .slide-number::after { content: attr(data-current) " / " attr(data-total); }
+    .progress-bar { position: fixed; left: 0; right: 0; bottom: 0; height: 4px; z-index: 90; background: rgba(146,151,160,.24); }
+    .progress-bar span { display: block; width: 14.2857%; height: 100%; background: var(--signature-coral); transition: width 280ms ease; }
+    .key-hint { position: fixed; left: 14px; bottom: 12px; z-index: 80; color: rgba(24,29,38,.38); font-size: 10px; pointer-events: none; }
+
+    /* Motion */
+    [data-reveal] { --delay: 0ms; }
+    @keyframes slide-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+    @keyframes reveal-up { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+    @keyframes reveal-fade { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes reveal-line { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+    @keyframes draw-chart { from { stroke-dashoffset: 720; } to { stroke-dashoffset: 0; } }
+    @keyframes fill-gauge { from { stroke-dashoffset: 283; } to { stroke-dashoffset: 91; } }
+    @keyframes grow-bar { from { transform: scaleX(0); } to { transform: scaleX(var(--bar-scale)); } }
+    @keyframes rise-sun { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+    .slide.is-active [data-reveal="up"] { animation: reveal-up 420ms cubic-bezier(.2,.7,.2,1) both; animation-delay: var(--delay); }
+    .slide.is-active [data-reveal="fade"] { animation: reveal-fade 360ms ease both; animation-delay: var(--delay); }
+    .slide.is-active [data-reveal="line"] { animation: reveal-line 560ms ease both; animation-delay: var(--delay); transform-origin: left; }
+    .slide.is-active [data-motion="draw-chart"] { stroke-dasharray: 720; stroke-dashoffset: 720; animation: draw-chart 900ms ease both; animation-delay: var(--delay); }
+    .slide.is-active [data-motion="fill-gauge"] { stroke-dasharray: 283; stroke-dashoffset: 283; animation: fill-gauge 760ms ease both; animation-delay: var(--delay); }
+    .slide.is-active [data-motion="grow-bar"] { animation: grow-bar 720ms ease both; animation-delay: var(--delay); transform-origin: left; }
+    .slide.is-active .sunrise-disc { animation: rise-sun 760ms cubic-bezier(.2,.7,.2,1) both 220ms; }
+
+    /* Slide 1 */
+    .hero-layout { flex: 1; display: grid; grid-template-columns: 1.08fr .92fr; align-items: center; gap: clamp(30px, 4vw, 80px); padding-bottom: 4%; }
+    .hero-copy { max-width: 950px; }
+    .project-tag { display: inline-block; padding: 10px 14px; border: 1px solid var(--ink); border-radius: 12px; font-size: clamp(10px,.75vw,14px); font-weight: 500; }
+    .hero-copy h1 { margin-top: clamp(24px, 3vw, 54px); }
+    .hero-copy h1 span { color: var(--signature-coral); }
+    .speaker-row { display: flex; align-items: center; gap: 16px; margin-top: clamp(28px, 3vw, 50px); }
+    .speaker-badge { width: clamp(42px,3.2vw,60px); aspect-ratio:1; display:grid; place-items:center; border-radius:50%; background:var(--signature-mint); font-weight:500; }
+    .speaker-row strong { display:block; font-size:clamp(14px,1.05vw,20px); font-weight:500; }
+    .speaker-row span { color:var(--muted); font-size:clamp(11px,.82vw,15px); }
+    .sunrise-art { position:relative; width:min(34vw,52vh); aspect-ratio:1; margin:auto; overflow:hidden; }
+    .sunrise-disc { position:absolute; width:58%; aspect-ratio:1; left:21%; bottom:25%; border-radius:50%; background:var(--signature-coral); }
+    .sunrise-line { position:absolute; left:3%; right:3%; bottom:25%; height:1px; background:var(--ink); }
+    .sunray { position:absolute; left:50%; top:8%; width:1px; height:24%; background:var(--signature-forest); transform-origin:bottom; }
+    .sunray.r2 { transform:rotate(45deg); }
+    .sunray.r3 { transform:rotate(-45deg); }
+    .sunray.r4 { transform:rotate(90deg); }
+
+    /* Slide 2 */
+    .reason-layout { flex:1; display:grid; grid-template-columns:1fr 92px 1fr; align-items:stretch; gap:clamp(16px,2vw,30px); padding:1% 0 5%; }
+    .reason-card { position:relative; display:flex; flex-direction:column; justify-content:center; padding:clamp(28px,3vw,54px); overflow:hidden; border:1px solid var(--hairline); border-radius:12px; color:var(--ink); }
+    .reason-card::after { content:""; position:absolute; left:0; top:0; bottom:0; width:7px; background:var(--card-accent); }
+    .reason-card.coral { --card-accent:var(--signature-coral); background:var(--coral-soft); }
+    .reason-card.mint { --card-accent:var(--signature-forest); background:var(--mint-soft); }
+    .reason-no { display:block; margin-bottom:clamp(22px,2vw,36px); font:500 clamp(12px,.9vw,16px) var(--mono); color:var(--card-accent); }
+    .reason-card h3 { font-size:clamp(30px,3vw,58px); font-weight:450; line-height:1.12; }
+    .reason-card p { max-width:520px; margin:0; color:var(--body); font-size:clamp(14px,1.05vw,20px); line-height:1.55; }
+    .reason-bridge { display:flex; flex-direction:column; justify-content:center; align-items:center; gap:14px; color:var(--muted); }
+    .reason-bridge span { font-size:clamp(11px,.8vw,15px); font-weight:500; }
+    .reason-bridge i { position:relative; display:block; width:100%; height:1px; background:var(--border-strong); }
+    .reason-bridge i::after { content:""; position:absolute; right:0; top:-4px; width:8px; height:8px; border-top:1px solid var(--border-strong); border-right:1px solid var(--border-strong); transform:rotate(45deg); }
+
+    /* Slide 3 */
+    .product-window { flex:1; min-height:0; display:flex; flex-direction:column; border:1px solid var(--hairline); border-radius:12px; overflow:hidden; background:var(--canvas); }
+    .window-bar { height:48px; flex:none; display:flex; align-items:center; gap:8px; padding:0 18px; border-bottom:1px solid var(--hairline); background:var(--surface-soft); }
+    .window-bar i { width:10px; height:10px; border-radius:50%; background:var(--signature-peach); }
+    .window-bar i:nth-child(2){background:var(--signature-yellow)} .window-bar i:nth-child(3){background:var(--signature-mint)}
+    .window-bar span { margin-left:10px; color:var(--muted); font-size:12px; }
+    .product-body { flex:1; min-height:0; display:grid; grid-template-columns:.68fr 1.32fr; }
+    .form-pane { padding:clamp(20px,2vw,36px); border-right:1px solid var(--hairline); background:var(--surface-soft); }
+    .form-pane h3 { margin-bottom:clamp(18px,2vw,30px); }
+    .form-field { margin-bottom:clamp(10px,1.1vw,18px); }
+    .form-field label { display:block; margin-bottom:6px; color:var(--muted); font-size:11px; font-weight:500; }
+    .fake-input { height:clamp(34px,3vw,48px); padding:0 14px; display:flex; align-items:center; border:1px solid var(--hairline); border-radius:6px; background:#fff; font-size:clamp(11px,.8vw,15px); }
+    .predict-button { height:clamp(38px,3.2vw,50px); display:grid; place-items:center; margin-top:18px; border-radius:12px; background:var(--ink); color:#fff; font-size:clamp(11px,.82vw,15px); font-weight:500; }
+    .result-pane { padding:clamp(20px,2.4vw,44px); display:grid; grid-template-rows:auto 1fr; gap:clamp(16px,2vw,30px); }
+    .result-head { display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; }
+    .result-cell { padding:clamp(12px,1.4vw,22px); border-radius:10px; }
+    .result-cell.peach{background:var(--signature-peach)} .result-cell.mint{background:var(--signature-mint)} .result-cell.cream{background:var(--signature-cream)}
+    .result-cell span { display:block; font-size:10px; color:var(--body); }
+    .result-cell strong { display:block; margin-top:6px; font-size:clamp(17px,1.5vw,28px); font-weight:500; }
+    .chart-area { min-height:0; padding:16px 4px 0; border-top:1px solid var(--hairline); }
+    .chart-area svg { width:100%; height:100%; max-height:250px; overflow:visible; }
+
+    /* Slide 4 */
+    .idea-layout { flex:1; min-height:0; display:flex; flex-direction:column; gap:clamp(18px,2vw,30px); padding-bottom:5%; }
+    .idea-flow { flex:1; min-height:0; display:grid; grid-template-columns:1fr 70px 1.08fr 70px 1fr; align-items:stretch; }
+    .flow-card { min-width:0; display:flex; flex-direction:column; justify-content:center; padding:clamp(22px,2.5vw,44px); border:1px solid var(--hairline); border-radius:12px; }
+    .flow-card.input { background:var(--signature-cream); }
+    .flow-card.core { align-items:center; text-align:center; background:var(--mint-soft); border-color:rgba(10,46,14,.2); }
+    .flow-card.output { background:var(--coral-soft); border-color:rgba(170,45,0,.18); }
+    .flow-card .label { margin-bottom:clamp(18px,2vw,30px); color:var(--muted); }
+    .condition-list { display:grid; gap:10px; }
+    .condition-list span { display:flex; justify-content:space-between; gap:12px; padding:10px 0; border-top:1px solid rgba(24,29,38,.16); color:var(--body); font-size:clamp(11px,.86vw,16px); }
+    .condition-list strong { color:var(--ink); font-weight:500; }
+    .flow-arrow { display:grid; place-items:center; color:var(--border-strong); }
+    .flow-arrow i { position:relative; display:block; width:58%; height:1px; background:currentColor; }
+    .flow-arrow i::after { content:""; position:absolute; right:0; top:-4px; width:8px; height:8px; border-top:1px solid currentColor; border-right:1px solid currentColor; transform:rotate(45deg); }
+    .gauge-block { display:flex; flex-direction:column; align-items:center; gap:12px; }
+    .flat-gauge { width:min(13vw,22vh); aspect-ratio:1; transform:rotate(-90deg); }
+    .flat-gauge circle { fill:none; stroke-width:11; }
+    .flat-gauge .track { stroke:rgba(24,29,38,.12); }
+    .flat-gauge .value { stroke:var(--signature-coral); stroke-linecap:butt; }
+    .gauge-text strong { display:block; font-size:clamp(34px,3.4vw,64px); font-weight:450; }
+    .gauge-text span { color:var(--muted); font-size:clamp(12px,.9vw,16px); }
+    .output-value { display:block; margin:8px 0 14px; color:var(--signature-coral); font-size:clamp(40px,4.2vw,80px); font-weight:450; line-height:1; letter-spacing:-.045em; }
+    .output-unit { color:var(--body); font-size:clamp(13px,1vw,18px); }
+    .idea-note { display:flex; align-items:center; justify-content:space-between; gap:24px; padding:16px 20px; border:1px solid var(--hairline); border-radius:10px; background:var(--panel); color:var(--muted); font-size:clamp(11px,.82vw,15px); }
+    .idea-note strong { color:var(--ink); font-weight:500; }
+
+    /* Slide 5 */
+    .metric-layout { flex:1; min-height:0; display:grid; grid-template-columns:.78fr 1.22fr; align-items:stretch; gap:clamp(18px,2vw,30px); padding:1% 0 5%; }
+    .metric-card { display:flex; flex-direction:column; justify-content:center; padding:clamp(26px,3vw,54px); border-radius:12px; background:var(--signature-forest); color:#fff; }
+    .metric-label { font:500 clamp(11px,.85vw,16px) var(--mono); letter-spacing:.12em; color:var(--signature-mint); }
+    .metric-value { display:block; margin:16px 0 20px; font-size:clamp(74px,8vw,150px); font-weight:450; line-height:.9; letter-spacing:-.065em; }
+    .metric-copy { max-width:510px; color:rgba(255,255,255,.78); font-size:clamp(13px,1vw,19px); line-height:1.55; }
+    .test-badge { display:inline-block; align-self:flex-start; margin-top:26px; padding:12px 14px; border:1px solid rgba(255,255,255,.38); border-radius:10px; font-size:clamp(10px,.75vw,14px); }
+    .comparison-panel { display:flex; flex-direction:column; justify-content:center; padding:clamp(26px,3vw,54px); border:1px solid var(--hairline); border-radius:12px; background:var(--panel); }
+    .bars h3 { margin-bottom:clamp(28px,3vw,50px); font-weight:450; }
+    .bar-row + .bar-row { margin-top:clamp(26px,3vw,48px); }
+    .bar-meta { display:flex; justify-content:space-between; margin-bottom:10px; color:var(--muted); font-size:clamp(12px,.9vw,16px); }
+    .bar-meta strong { color:var(--ink); font-weight:500; }
+    .bar-track { height:clamp(14px,1.3vw,24px); background:var(--surface-strong); }
+    .bar-fill { width:100%; height:100%; transform:scaleX(var(--bar-scale)); }
+    .bar-fill.good { --bar-scale:.23; background:var(--signature-mint); }
+    .bar-fill.base { --bar-scale:1; background:var(--signature-peach); }
+    .metric-foot { margin-top:clamp(28px,3vw,52px); display:grid; grid-template-columns:1fr 1fr; gap:12px; color:var(--muted); font-size:clamp(11px,.82vw,15px); }
+    .metric-foot span { padding:16px 18px; border-radius:10px; background:var(--mint-soft); }
+    .metric-foot span:last-child { background:var(--coral-soft); }
+    .metric-foot strong { color:var(--ink); font-weight:500; }
+
+    /* Slide 6 */
+    .mosaic { flex:1; min-height:0; display:grid; grid-template-columns:1.18fr .82fr 1.25fr; grid-template-rows:1fr .72fr; gap:16px; padding-bottom:5%; }
+    .mosaic-card { position:relative; padding:clamp(18px,2vw,34px); border:1px solid var(--hairline); border-radius:12px; color:var(--ink); overflow:hidden; }
+    .mosaic-card.peach{background:var(--coral-soft);border-color:rgba(170,45,0,.18);grid-row:1/3}.mosaic-card.mint{background:var(--mint-soft);border-color:rgba(10,46,14,.16)}.mosaic-card.yellow{background:#fff;border-color:rgba(217,164,65,.55);grid-column:3;grid-row:1/3}.mosaic-card.cream{background:var(--signature-cream)}
+    .mosaic-card.yellow::before { content:""; position:absolute; left:0; right:0; top:0; height:7px; background:var(--signature-yellow); }
+    .mosaic-no { display:block; margin-bottom:clamp(16px,2vw,34px); font:500 clamp(10px,.75vw,14px) var(--mono); opacity:.62; }
+    .mosaic-card h3 { font-size:clamp(22px,2.2vw,42px); font-weight:450; }
+    .mosaic-card p { max-width:420px; margin:0; color:var(--body); font-size:clamp(12px,.9vw,17px); line-height:1.5; }
+    .mosaic-card.yellow h3 { font-size:clamp(26px,2.7vw,52px); }
+    .mosaic-status { margin-top:auto; padding-top:28px; }
+    .status-line { padding:14px 0; border-top:1px solid rgba(24,29,38,.24); font-size:clamp(11px,.82vw,15px); }
+
+    /* Slide 7 */
+    .closing-layout { flex:1; display:grid; grid-template-columns:1.12fr .88fr; align-items:center; gap:clamp(30px,4vw,74px); padding-bottom:4%; }
+    .closing-copy { max-width:1040px; }
+    .closing-copy h2 { font-size:clamp(44px,5vw,96px); font-weight:450; }
+    .closing-copy h2 span { color:var(--signature-coral); }
+    .closing-copy .thanks { margin-top:clamp(34px,4vw,70px); font-size:clamp(18px,1.6vw,30px); font-weight:500; }
+    .closing-art { position:relative; width:min(29vw,46vh); aspect-ratio:1; margin:auto; }
+    .closing-art .disc { position:absolute; inset:14%; display:grid; place-items:center; align-content:center; gap:8px; border-radius:50%; background:var(--coral-soft); border:1px solid rgba(170,45,0,.24); color:var(--signature-coral); }
+    .closing-stat { font-size:clamp(44px,5vw,92px); font-weight:450; line-height:1; letter-spacing:-.06em; }
+    .closing-stat-label { color:var(--body); font-size:clamp(11px,.85vw,16px); }
+    .closing-art .line-a,.closing-art .line-b { position:absolute; background:var(--signature-forest); opacity:.42; }
+    .closing-art .line-a { left:0; right:0; top:50%; height:1px; }
+    .closing-art .line-b { top:0; bottom:0; left:50%; width:1px; }
+
+    .notes { display:none!important; }
+    .notes-overlay { position:fixed; left:50%; bottom:18px; width:min(1080px,calc(100vw - 32px)); max-height:42vh; padding:24px 28px; overflow:auto; z-index:300; opacity:0; pointer-events:none; transform:translate(-50%,calc(100% + 32px)); border:1px solid var(--hairline); border-radius:12px; background:var(--signature-cream); color:var(--ink); font-size:18px; line-height:1.65; transition:240ms ease; }
+    .notes-overlay.open { opacity:1; pointer-events:auto; transform:translate(-50%,0); }
+    .notes-overlay p { margin:0 0 .75em; } .notes-overlay p:last-child{margin-bottom:0}.notes-overlay strong{color:var(--signature-coral)}.notes-overlay em{font-style:normal;text-decoration:underline}
+    .overview { position:fixed; inset:0; z-index:250; display:none; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:20px; padding:44px; overflow:auto; background:var(--ink); }
+    .overview.open { display:grid; align-content:start; }
+    .overview-card { position:relative; aspect-ratio:16/9; overflow:hidden; border:1px solid rgba(255,255,255,.24); border-radius:10px; background:#fff; cursor:pointer; }
+    .overview-card iframe { position:absolute; inset:0; width:1920px; height:1080px; border:0; transform-origin:top left; pointer-events:none; }
+    .overview-label { position:absolute; left:0; right:0; bottom:0; z-index:2; padding:10px 12px; background:var(--ink); color:#fff; font-size:13px; }
+    [data-preview="1"] body{background:var(--canvas)} [data-preview="1"] .slide{width:1920px;height:1080px;max-width:none;max-height:none}[data-preview="1"] .key-hint,[data-preview="1"] .progress-bar,[data-preview="1"] .notes-overlay,[data-preview="1"] .overview{display:none!important}
+    @media(max-width:900px){.slide{padding:34px 42px}.deck-footer{left:42px;right:42px;bottom:22px}.product-body{grid-template-columns:.62fr 1.38fr}.mosaic{gap:10px}}
+    @media(prefers-reduced-motion:reduce){
+      *,*::before,*::after{animation-duration:.01ms!important;animation-delay:0ms!important;transition-duration:.01ms!important}
+      [data-reveal],[data-motion]{opacity:1!important;transform:none!important;stroke-dashoffset:0!important}
+    }
+  </style>
+</head>
+<body>
+  <main class="deck" aria-label="SolarCast AI 발표">
+    <section class="slide surface-white is-active" data-title="소개">
+      <div class="slide-inner">
+        <div class="hero-layout">
+          <div class="hero-copy">
+            <span class="project-tag" data-reveal="fade">SOLARCAST AI · 5 MIN PROJECT</span>
+            <h1 data-reveal="up" style="--delay:80ms">날씨로 미리 보는<br><span>태양광 발전량</span></h1>
+            <p class="lede" data-reveal="up" style="--delay:160ms">기상 데이터를 실제로 작동하는 발전량 예측 프로그램으로 연결했습니다.</p>
+            <div class="speaker-row" data-reveal="up" style="--delay:240ms">
+              <div class="speaker-badge">이</div>
+              <div><strong>장원준 팀 · 이주한</strong><span>고등학교 기술연수 프로젝트 발표</span></div>
+            </div>
+          </div>
+          <div class="sunrise-art" aria-hidden="true">
+            <div class="sunrise-disc"></div><div class="sunrise-line"></div>
+            <div class="sunray"></div><div class="sunray r2"></div><div class="sunray r3"></div><div class="sunray r4"></div>
+          </div>
+        </div>
+      </div>
+      <footer class="deck-footer"><span>SOLARCAST / INTRO</span><span class="slide-number" data-current="1" data-total="7"></span></footer>
+      <aside class="notes">
+        <p>안녕하세요. 이번 <strong>SolarCast AI(에이아이) 프로젝트</strong> 발표를 맡은 장원준 팀의 이주한입니다.</p>
+        <p>제가 올해 발표에서 조금 좋지 않은 경험이 있어서 오늘도 살짝 긴장되는데요. 혹시 말이 조금 느려지더라도 편하게 들어주시면 감사하겠습니다.</p>
+        <p>오늘은 어려운 인공지능 이론보다는, 저희가 <strong>날씨 데이터를 어떻게 실제 태양광 발전량 예측 프로그램으로 만들었는지</strong> 쉽게 보여드리겠습니다. 그럼 시작하겠습니다.</p>
+      </aside>
+    </section>
+
+    <section class="slide surface-white" data-title="주제 선정">
+      <div class="slide-inner">
+        <p class="kicker" data-reveal="fade">01 · WHY THIS TOPIC</p>
+        <h2 data-reveal="up" style="--delay:60ms">왜 태양광 발전량이었을까?</h2>
+        <div class="reason-layout">
+          <article class="reason-card coral" data-reveal="up" style="--delay:140ms">
+            <span class="reason-no">REASON 01</span><h3>믿을 수 있는<br>데이터</h3>
+            <p>공공 기상 데이터는 접근하기 쉽고, 시간과 지역에 따라 꾸준히 쌓여 있어 머신러닝 프로젝트의 좋은 출발점이었습니다.</p>
+          </article>
+          <div class="reason-bridge"><span data-reveal="fade" style="--delay:280ms">그래서</span><i data-reveal="line" style="--delay:340ms"></i></div>
+          <article class="reason-card mint" data-reveal="up" style="--delay:220ms">
+            <span class="reason-no">REASON 02</span><h3>실제로 쓰이는<br>주제</h3>
+            <p>단순한 날씨 예측에서 한 단계 더 나아가, 기상과 밀접하면서 산업 활용성도 높은 발전량 예측을 선택했습니다.</p>
+          </article>
+        </div>
+      </div>
+      <footer class="deck-footer"><span>DATA → USEFUL IDEA</span><span class="slide-number" data-current="2" data-total="7"></span></footer>
+      <aside class="notes">
+        <p>저희가 태양광 발전량 예측을 선택한 이유는 크게 <strong>데이터와 활용성</strong>, 두 가지였습니다.</p>
+        <p>머신러닝은 데이터가 중요하기 때문에 처음에는 접근성이 좋은 기상 데이터를 활용하려고 했습니다. 다만 단순히 내일 날씨를 맞히는 주제는 조금 평범하다고 느꼈습니다.</p>
+        <p>그래서 날씨와 밀접하게 연결되어 있으면서도 실제 산업에서 활용할 수 있는 주제를 찾았고, 그 결과가 <strong>태양광 발전량 예측</strong>이었습니다. 이제 이 프로그램이 실제로 무엇을 하는지 보여드리겠습니다.</p>
+      </aside>
+    </section>
+
+    <section class="slide surface-white" data-title="사용 흐름">
+      <div class="slide-inner">
+        <p class="kicker" data-reveal="fade">02 · HOW IT WORKS</p>
+        <h2 data-reveal="up" style="--delay:60ms">조건을 고르면, 하루 발전 흐름이 보입니다</h2>
+        <div class="product-window" data-reveal="up" style="--delay:130ms">
+          <div class="window-bar"><i></i><i></i><i></i><span>SolarCast AI · 예측 화면</span></div>
+          <div class="product-body">
+            <div class="form-pane">
+              <h3 data-reveal="fade" style="--delay:180ms">예측 환경</h3>
+              <div class="form-field" data-reveal="up" style="--delay:230ms"><label>지역</label><div class="fake-input">제주특별자치도</div></div>
+              <div class="form-field" data-reveal="up" style="--delay:300ms"><label>날짜 · 시간</label><div class="fake-input">2026. 07. 14 · 12:00</div></div>
+              <div class="form-field" data-reveal="up" style="--delay:370ms"><label>설비 용량</label><div class="fake-input">100 MW</div></div>
+              <div class="form-field" data-reveal="up" style="--delay:440ms"><label>날씨</label><div class="fake-input">맑음 · 27°C</div></div>
+              <div class="predict-button" data-reveal="up" style="--delay:510ms">발전량 예측하기</div>
+            </div>
+            <div class="result-pane">
+              <div class="result-head">
+                <div class="result-cell peach" data-reveal="up" style="--delay:270ms"><span>예상 발전량</span><strong>68.4 MWh</strong></div>
+                <div class="result-cell mint" data-reveal="up" style="--delay:340ms"><span>예상 이용률</span><strong>68%</strong></div>
+                <div class="result-cell cream" data-reveal="up" style="--delay:410ms"><span>피크 시각</span><strong>13:00</strong></div>
+              </div>
+              <div class="chart-area">
+                <span class="label">24시간 발전 곡선</span>
+                <svg viewBox="0 0 700 220" preserveAspectRatio="none" aria-label="24시간 태양광 발전량 곡선">
+                  <path d="M10 190H690M10 135H690M10 80H690" stroke="#dddddd" stroke-width="1"/>
+                  <path data-motion="draw-chart" style="--delay:460ms" d="M10 190C90 190 120 184 170 145C225 101 268 44 345 30C420 17 475 65 520 118C570 175 615 189 690 190" fill="none" stroke="#aa2d00" stroke-width="5"/>
+                  <circle cx="345" cy="30" r="6" fill="#aa2d00" data-reveal="fade" style="--delay:1180ms"/>
+                </svg>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <footer class="deck-footer"><span>INPUT → MODEL → 24H OUTPUT</span><span class="slide-number" data-current="3" data-total="7"></span></footer>
+      <aside class="notes">
+        <p>사용 방법은 어렵지 않습니다. 먼저 예측하고 싶은 <strong>지역, 날짜와 시간, 설비 용량, 그리고 날씨 조건</strong>을 선택합니다.</p>
+        <p>예측 버튼을 누르면 모델이 입력한 조건과 학습한 패턴을 비교해서, 선택한 시간의 예상 발전량과 이용률을 바로 보여줍니다. 한 시각만 보여주는 것이 아니라 하루 24시간의 발전 곡선과 가장 발전량이 높은 시간도 함께 확인할 수 있습니다.</p>
+        <p>현재는 학습 데이터가 준비된 지역을 중심으로 제공하고 있습니다. 데이터가 추가되면 지원 범위도 넓힐 수 있습니다. 그럼 모델이 발전량을 계산한 핵심 방법을 쉽게 설명드리겠습니다.</p>
+      </aside>
+    </section>
+
+    <section class="slide surface-white" data-title="핵심 아이디어">
+      <div class="slide-inner">
+        <p class="kicker" data-reveal="fade">03 · CORE IDEA</p>
+        <h2 data-reveal="up" style="--delay:60ms">발전량보다 먼저, 이용률을 예측했습니다</h2>
+        <div class="idea-layout">
+          <div class="idea-flow">
+            <article class="flow-card input" data-reveal="up" style="--delay:140ms">
+              <span class="label">STEP 01 · 조건 입력</span>
+              <div class="condition-list">
+                <span>시간 · 지역 <strong>태양 위치</strong></span>
+                <span>날씨 <strong>기온 · 구름 · 습도</strong></span>
+                <span>발전소 <strong>설비 용량</strong></span>
+              </div>
+            </article>
+            <div class="flow-arrow" aria-hidden="true" data-reveal="line" style="--delay:240ms"><i></i></div>
+            <article class="flow-card core" data-reveal="up" style="--delay:300ms">
+              <span class="label">STEP 02 · 같은 눈금</span>
+              <div class="gauge-block">
+                <svg class="flat-gauge" viewBox="0 0 110 110" aria-label="예상 이용률 68퍼센트">
+                  <circle class="track" cx="55" cy="55" r="45"/><circle class="value" data-motion="fill-gauge" style="--delay:400ms" cx="55" cy="55" r="45"/>
+                </svg>
+                <div class="gauge-text"><strong>68%</strong><span>예상 이용률</span></div>
+              </div>
+            </article>
+            <div class="flow-arrow" aria-hidden="true" data-reveal="line" style="--delay:480ms"><i></i></div>
+            <article class="flow-card output" data-reveal="up" style="--delay:540ms">
+              <span class="label">STEP 03 · 최종 결과</span>
+              <strong class="output-value">68.4</strong>
+              <span class="output-unit">MWh 예상 발전량</span>
+            </article>
+          </div>
+          <div class="idea-note" data-reveal="up" style="--delay:680ms"><strong>이용률 × 설비 용량 = 예상 발전량</strong><span>발전소 크기가 달라도 먼저 같은 기준으로 비교합니다.</span></div>
+        </div>
+      </div>
+      <footer class="deck-footer"><span>UTILIZATION FIRST</span><span class="slide-number" data-current="4" data-total="7"></span></footer>
+      <aside class="notes">
+        <p>저희 모델의 핵심은 발전량을 바로 맞히지 않고, 먼저 <strong>이용률</strong>을 예측한 것입니다.</p>
+        <p>발전소마다 설비 크기가 다르기 때문에 발전량 숫자만 비교하면 큰 발전소의 값이 훨씬 크게 보입니다. 그래서 먼저 설비가 가진 능력 중 몇 퍼센트를 사용했는지, 쉽게 말해 <strong>얼마나 활발히 일했는지</strong>를 같은 기준으로 예측했습니다.</p>
+        <p>그 이용률에 설비 용량을 곱하면 최종 예상 발전량이 나옵니다. 여기에 날씨뿐 아니라 시간과 지역에 따른 태양 위치도 반영했습니다. 이 방법이 실제로 얼마나 잘 맞았는지 다음 결과에서 보겠습니다.</p>
+      </aside>
+    </section>
+
+    <section class="slide surface-white" data-title="모델 결과">
+      <div class="slide-inner">
+        <p class="kicker" data-reveal="fade">04 · MODEL RESULT</p>
+        <div class="metric-layout">
+          <div class="metric-card" data-reveal="up" style="--delay:60ms">
+            <span class="metric-label">NORMALIZED MAE</span>
+            <span class="metric-value" data-motion="count-metric">2.66%</span>
+            <p class="metric-copy">설비 용량을 기준으로 정규화한 평균 오차입니다. 숫자가 낮을수록 예측이 실제 값에 가깝습니다.</p>
+            <span class="test-badge">학습에 사용하지 않은 테스트 데이터 기준</span>
+          </div>
+          <div class="bars comparison-panel">
+            <h3 data-reveal="up" style="--delay:160ms">발전량 평균 오차 비교 <span style="font-size:.55em;opacity:.65">(낮을수록 좋음)</span></h3>
+            <div class="bar-row" data-reveal="fade" style="--delay:240ms">
+              <div class="bar-meta"><strong>이용률을 먼저 예측</strong><span>14.05 MWh</span></div>
+              <div class="bar-track"><div class="bar-fill good" data-motion="grow-bar" style="--delay:300ms"></div></div>
+            </div>
+            <div class="bar-row" data-reveal="fade" style="--delay:340ms">
+              <div class="bar-meta"><strong>발전량을 직접 예측</strong><span>61.21 MWh</span></div>
+              <div class="bar-track"><div class="bar-fill base" data-motion="grow-bar" style="--delay:400ms"></div></div>
+            </div>
+            <div class="metric-foot" data-reveal="up" style="--delay:520ms">
+              <span><strong>R² 0.9518</strong><br>전체 변화 설명력</span>
+              <span><strong>약 77% 감소</strong><br>직접 예측 대비 MAE</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <footer class="deck-footer"><span>TEST SET · HONEST METRICS</span><span class="slide-number" data-current="5" data-total="7"></span></footer>
+      <aside class="notes">
+        <p>이제 모델이 얼마나 잘 맞았는지 보겠습니다. 가장 먼저 보여드릴 숫자는 <strong>nMAE(엔엠에이이) 2.66%</strong>입니다.</p>
+        <p>말이 조금 어려운데, 쉽게 말하면 설비 용량을 기준으로 평균적인 예측 오차를 비교한 값입니다. 이 수치는 모델이 보지 않고 남겨둔 테스트 데이터에서 계산했습니다.</p>
+        <p>또 이용률을 먼저 예측한 모델의 발전량 평균 오차는 14.05MWh(메가와트시)였고, 발전량을 바로 예측한 방식은 61.21MWh(메가와트시)였습니다. 이용률 방식을 사용하면서 오차가 약 77% 줄었고, <strong>R²(알 제곱) 0.9518</strong>을 기록했습니다. 실제 현장에서 무조건 2.66%만 틀린다는 뜻은 아니지만, 저희가 선택한 방법이 테스트에서 효과적이었다고 볼 수 있습니다.</p>
+      </aside>
+    </section>
+
+    <section class="slide surface-white" data-title="배운 점과 확장">
+      <div class="slide-inner">
+        <p class="kicker" data-reveal="fade">05 · WHAT WE LEARNED</p>
+        <h2 data-reveal="up" style="--delay:60ms">배운 기술을 하나의 작동하는 프로그램으로</h2>
+        <div class="mosaic">
+          <article class="mosaic-card peach" data-reveal="up" style="--delay:140ms">
+            <span class="mosaic-no">01 · DATA</span><h3>NumPy<br>+ pandas</h3>
+            <p>여러 공공데이터의 모양을 맞추고, 결측과 중복을 정리했습니다.</p>
+            <div class="mosaic-status"><div class="status-line">서로 다른 5개 데이터 소스</div><div class="status-line">지역·시간·기상 컬럼 표준화</div></div>
+          </article>
+          <article class="mosaic-card mint" data-reveal="up" style="--delay:210ms">
+            <span class="mosaic-no">02 · MODEL</span><h3>머신러닝</h3><p>시간 순서대로 나누고, 학습하지 않은 구간으로 검증했습니다.</p>
+          </article>
+          <article class="mosaic-card cream" data-reveal="up" style="--delay:280ms">
+            <span class="mosaic-no">NOW</span><h3>현재</h3><p>준비된 지역 데이터와 직접 입력한 날씨 조건으로 예측합니다.</p>
+          </article>
+          <article class="mosaic-card yellow" data-reveal="up" style="--delay:350ms">
+            <span class="mosaic-no">03 · PRODUCT</span><h3>Streamlit</h3><p>입력부터 하루 발전 곡선까지, 직접 사용할 수 있는 화면으로 연결했습니다.</p>
+            <div class="mosaic-status"><div class="status-line">다음 단계</div><p>더 많은 지역 데이터와 실시간 기상 예보를 연결해 범위를 넓힐 수 있습니다.</p></div>
+          </article>
+        </div>
+      </div>
+      <footer class="deck-footer"><span>DATA → MODEL → PRODUCT</span><span class="slide-number" data-current="6" data-total="7"></span></footer>
+      <aside class="notes">
+        <p>이번 프로젝트에서는 특강에서 배운 기술들이 각각 따로 끝나지 않고, 하나의 프로그램으로 이어지는 과정을 경험했습니다.</p>
+        <p><strong>NumPy(넘파이)와 pandas(판다스)</strong>로 여러 공공데이터를 정리했고, 머신러닝 모델을 학습한 뒤 테스트 데이터로 성능을 확인했습니다. 마지막에는 <strong>Streamlit(스트림릿)</strong>으로 사용자가 직접 조건을 입력하고 결과를 볼 수 있는 화면까지 만들었습니다.</p>
+        <p>현재는 준비된 학습 데이터와 직접 입력한 날씨 조건을 사용합니다. 앞으로 더 많은 지역 데이터와 실시간 기상 예보를 연결하면 실제 활용 범위를 더 넓힐 수 있습니다. 이제 마지막으로 프로젝트를 한 문장으로 정리하겠습니다.</p>
+      </aside>
+    </section>
+
+    <section class="slide surface-white" data-title="마무리">
+      <div class="slide-inner">
+        <div class="closing-layout">
+          <div class="closing-copy">
+            <p class="kicker" data-reveal="fade">ONE LAST MESSAGE</p>
+            <h2 data-reveal="up" style="--delay:80ms">날씨 데이터를<br><span>실제 예측 프로그램</span>으로 연결했습니다</h2>
+            <p class="lede" data-reveal="up" style="--delay:180ms">신뢰할 수 있는 데이터에서 시작해, 이해하기 쉬운 태양광 발전량 예측 경험을 만들었습니다.</p>
+            <div class="thanks" data-reveal="up" style="--delay:280ms">감사합니다 · Q&amp;A</div>
+          </div>
+          <div class="closing-art" aria-hidden="true" data-reveal="fade" style="--delay:220ms"><div class="line-a"></div><div class="line-b"></div><div class="disc"><span class="closing-stat">2.66%</span><span class="closing-stat-label">설비 용량 대비 평균 오차</span></div></div>
+        </div>
+      </div>
+      <footer class="deck-footer"><span>SOLARCAST AI · END</span><span class="slide-number" data-current="7" data-total="7"></span></footer>
+      <aside class="notes">
+        <p>정리하면, 저희는 접근하기 좋은 날씨 데이터를 단순히 분석하는 데서 끝내지 않고, <strong>실제로 사용할 수 있는 태양광 발전량 예측 프로그램</strong>으로 발전시켰습니다.</p>
+        <p>이번 경험을 바탕으로 앞으로도 배운 기술을 현실의 문제와 연결해 보고 싶습니다. 이상으로 SolarCast AI 프로젝트 발표를 마치겠습니다. 들어주셔서 감사합니다.</p>
+      </aside>
+    </section>
+  </main>
+
+  <div class="progress-bar" aria-hidden="true"><span></span></div>
+  <div class="key-hint">← → 이동 · F 전체 화면 · O 전체 보기 · N 대본 · S 발표자 화면</div>
+  <div class="notes-overlay" role="dialog" aria-label="발표 대본"></div>
+  <div class="overview" aria-label="슬라이드 전체 보기"></div>
+
+  <script>
+  // 이 런타임은 일반 발표, overview 미리보기, 별도 발표자 창을 한 HTML에서 제공한다.
+  (function(){
+    "use strict";
+    function ready(fn){if(document.readyState!=="loading")fn();else document.addEventListener("DOMContentLoaded",fn)}
+    ready(function(){
+      var slides=Array.prototype.slice.call(document.querySelectorAll(".slide")),deck=document.querySelector(".deck");
+      if(!deck||!slides.length)return;
+      var total=slides.length,preview=/[?&]preview=(\d+)/.exec(location.search||""),previewIdx=preview?parseInt(preview[1],10)-1:-1;
+      var channelName="solarcast-presenter-"+location.pathname,channel=null;
+      try{channel=new BroadcastChannel(channelName)}catch(e){}
+      var baseUrl=location.href.split("?")[0].split("#")[0],presenter=/[?&]presenter=(\d+)/.exec(location.search||"");
+
+      function noteHTML(i){var n=slides[i].querySelector("aside.notes");return n?n.innerHTML:""}
+      function restartMotion(slide){
+        // animation 속성을 잠시 제거하고 reflow해 이전에 본 슬라이드도 처음부터 다시 재생한다.
+        slide.querySelectorAll("[data-reveal],[data-motion]").forEach(function(node){node.style.animation="none";void node.offsetWidth;node.style.animation=""});
+        var metric=slide.querySelector('[data-motion="count-metric"]');
+        if(!metric)return;
+        // 모션 감소 접근성 설정에서는 카운터를 움직이지 않고 최종 수치만 표시한다.
+        if(window.matchMedia("(prefers-reduced-motion: reduce)").matches){metric.textContent="2.66%";return}
+        var start=performance.now();
+        function tick(now){var p=Math.min(1,(now-start)/850);metric.textContent=(2.66*(1-Math.pow(1-p,3))).toFixed(2)+"%";if(p<1)requestAnimationFrame(tick)}
+        requestAnimationFrame(tick);
+      }
+      function presenterMeta(){return slides.map(function(s,i){return{title:s.getAttribute("data-title")||("Slide "+(i+1)),notes:noteHTML(i)}})}
+      // presenter 모드는 현재 문서를 대본·타이머·현재/다음 미리보기 화면으로 교체한다.
+      if(presenter){
+        var pi=Math.max(0,Math.min(total-1,parseInt(presenter[1],10)-1));
+        document.open();document.write(buildPresenter(baseUrl,presenterMeta(),pi,channelName));document.close();return;
+      }
+      function showPreview(i){slides.forEach(function(s,j){var a=j===i;s.classList.toggle("is-active",a);s.style.display=a?"flex":"none"});if(slides[i])restartMotion(slides[i])}
+      // overview와 발표자 창의 iframe은 postMessage로 표시할 슬라이드만 전달받는다.
+      if(previewIdx>=0&&previewIdx<total){
+        document.documentElement.setAttribute("data-preview","1");document.body.setAttribute("data-preview","1");showPreview(previewIdx);
+        window.addEventListener("message",function(e){if(e.data&&e.data.type==="preview-goto"){var n=parseInt(e.data.idx,10);if(n>=0&&n<total)showPreview(n)}});
+        try{window.parent.postMessage({type:"preview-ready"},"*")}catch(e){}return;
+      }
+
+      var index=0,bar=document.querySelector(".progress-bar span"),notes=document.querySelector(".notes-overlay"),overview=document.querySelector(".overview"),presenterWin=null;
+      function go(n,remote){
+        n=Math.max(0,Math.min(total-1,n));slides.forEach(function(s,i){s.classList.toggle("is-active",i===n)});index=n;bar.style.width=((n+1)/total*100)+"%";notes.innerHTML=noteHTML(n);
+        // 원격 이동은 다시 방송하지 않아 두 창 사이에서 같은 이벤트가 되풀이되지 않게 한다.
+        var hash="#/"+(n+1);if(location.hash!==hash)history.replaceState(null,"",hash);restartMotion(slides[n]);if(!remote&&channel)channel.postMessage({type:"go",idx:n});
+      }
+      if(channel)channel.onmessage=function(e){if(e.data&&e.data.type==="go"&&typeof e.data.idx==="number")go(e.data.idx,true)};
+      function fromHash(){var m=/^#\/(\d+)/.exec(location.hash||"");if(m)go(parseInt(m[1],10)-1,true)}
+      function toggleNotes(force){var open=typeof force==="boolean"?force:!notes.classList.contains("open");notes.classList.toggle("open",open)}
+      function scaleFrames(){overview.querySelectorAll(".overview-card").forEach(function(c){var f=c.querySelector("iframe");if(f)f.style.transform="scale("+Math.min(c.clientWidth/1920,c.clientHeight/1080)+")"})}
+      function buildOverview(){
+        if(overview.children.length)return;
+        // 카드마다 preview 모드 iframe을 사용해 실제 슬라이드 CSS와 레이아웃을 그대로 축소한다.
+        slides.forEach(function(s,i){var b=document.createElement("button"),f=document.createElement("iframe"),l=document.createElement("span");b.className="overview-card";b.type="button";f.src=baseUrl+"?preview="+(i+1);f.title="슬라이드 "+(i+1)+" 미리보기";f.tabIndex=-1;l.className="overview-label";l.textContent=(i+1)+". "+(s.getAttribute("data-title")||"Slide");b.appendChild(f);b.appendChild(l);b.onclick=function(){go(i);toggleOverview(false)};f.onload=scaleFrames;overview.appendChild(b)})
+      }
+      function toggleOverview(force){buildOverview();var open=typeof force==="boolean"?force:!overview.classList.contains("open");overview.classList.toggle("open",open);if(open)requestAnimationFrame(scaleFrames)}
+      function fullscreen(){if(!document.fullscreenElement&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen();else if(document.exitFullscreen)document.exitFullscreen()}
+      function openPresenter(){if(presenterWin&&!presenterWin.closed){presenterWin.focus();return}presenterWin=window.open(baseUrl+"?presenter="+(index+1),"solarcast-presenter","width=1320,height=860,menubar=no,toolbar=no");if(!presenterWin)alert("발표자 화면을 사용하려면 팝업을 허용해 주세요.")}
+      document.addEventListener("keydown",function(e){
+        if(e.metaKey||e.ctrlKey||e.altKey)return;
+        if(["ArrowRight"," ","PageDown","Enter"].includes(e.key)){go(index+1);e.preventDefault()}
+        else if(["ArrowLeft","PageUp","Backspace"].includes(e.key)){go(index-1);e.preventDefault()}
+        else if(e.key==="Home")go(0);else if(e.key==="End")go(total-1);else if(e.key==="f"||e.key==="F")fullscreen();
+        else if(e.key==="o"||e.key==="O")toggleOverview();else if(e.key==="n"||e.key==="N")toggleNotes();else if(e.key==="s"||e.key==="S")openPresenter();
+        else if(e.key==="Escape"){toggleOverview(false);toggleNotes(false)}
+      });
+      window.addEventListener("hashchange",fromHash);window.addEventListener("resize",scaleFrames);fromHash();go(index,true);
+
+      function buildPresenter(url,meta,start,channelId){
+        // 팝업이 외부 자산 없이 실행되도록 발표자 화면 전체를 HTML 문자열로 조립한다.
+        var metaJSON=JSON.stringify(meta).replace(/</g,"\\u003c"),urlJSON=JSON.stringify(url),channelJSON=JSON.stringify(channelId);
+        return "<!doctype html><html lang='ko'><head><meta charset='utf-8'><title>SolarCast AI 발표자 화면</title><style>"+
+        "*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#181d26;color:#181d26;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','Apple SD Gothic Neo',sans-serif}"+
+        ".stage{display:grid;grid-template-columns:1.3fr .85fr;grid-template-rows:1fr .9fr;gap:12px;padding:12px 12px 48px;height:100%}.panel{min-height:0;display:flex;flex-direction:column;overflow:hidden;border:1px solid #dddddd;border-radius:12px;background:#fff}.panel.notes-panel{background:#f5e9d4}.panel.timer-panel{background:#a8d8c4}"+
+        ".head{display:flex;align-items:center;gap:9px;padding:10px 14px;border-bottom:1px solid #dddddd;color:#41454d;font-size:11px;font-weight:500;letter-spacing:.1em}.dot{width:8px;height:8px;border-radius:50%;background:var(--dot)}.meta{margin-left:auto}"+
+        ".preview{position:relative;flex:1;min-height:0;overflow:hidden;background:#f8fafc}.preview iframe{position:absolute;width:1920px;height:1080px;border:0;transform-origin:top left;pointer-events:none}.notes{flex:1;padding:18px 22px;overflow:auto;font-size:18px;line-height:1.7}.notes p{margin:0 0 .8em}.notes strong{color:#aa2d00}.notes em{font-style:normal;text-decoration:underline}"+
+        ".timer{flex:1;display:flex;flex-direction:column;justify-content:center;padding:20px 24px}.clock{font:500 54px 'SFMono-Regular',Consolas,monospace}.count{margin:10px 0 18px;color:#333840}.controls{display:flex;flex-wrap:wrap;gap:8px}.controls button{padding:9px 14px;border:1px solid #181d26;border-radius:10px;background:#181d26;color:#fff;cursor:pointer}.hint{position:fixed;left:0;right:0;bottom:0;padding:9px 16px;background:#181d26;color:#fff;font-size:11px;text-align:center}.end{position:absolute;inset:0;display:grid;place-items:center;color:#41454d;font:500 13px monospace;letter-spacing:.1em}"+
+        "</style></head><body><main class='stage'>"+
+        "<section class='panel' style='--dot:#aa2d00'><div class='head'><span class='dot'></span>현재 화면<span id='cm' class='meta'></span></div><div class='preview'><iframe id='cf'></iframe></div></section>"+
+        "<section class='panel' style='--dot:#f4d35e'><div class='head'><span class='dot'></span>다음 화면<span id='nm' class='meta'></span></div><div id='nw' class='preview'><iframe id='nf'></iframe></div></section>"+
+        "<section class='panel timer-panel' style='--dot:#0a2e0e'><div class='head'><span class='dot'></span>타이머</div><div class='timer'><div id='clock' class='clock'>00:00</div><div id='count' class='count'></div><div class='controls'><button id='prev'>← 이전</button><button id='next'>다음 →</button><button id='reset'>초기화</button></div></div></section>"+
+        "<section class='panel notes-panel' style='--dot:#aa2d00'><div class='head'><span class='dot'></span>발표 대본</div><div id='notes' class='notes'></div></section></main><div class='hint'>← → 페이지 이동 · R 타이머 초기화 · Esc 닫기</div>"+
+        "<script>(function(){var meta="+metaJSON+",total=meta.length,idx="+start+",url="+urlJSON+",bc=null;try{bc=new BroadcastChannel("+channelJSON+")}catch(e){}"+
+        "var cf=document.getElementById('cf'),nf=document.getElementById('nf'),notes=document.getElementById('notes'),count=document.getElementById('count'),cm=document.getElementById('cm'),nm=document.getElementById('nm'),nw=document.getElementById('nw'),ready={c:false,n:false};"+
+        "function scale(f){if(!f||f.style.display==='none')return;var w=f.parentElement,s=Math.min(w.clientWidth/1920,w.clientHeight/1080);f.style.transform='scale('+s+')';f.style.left=Math.max(0,(w.clientWidth-1920*s)/2)+'px';f.style.top=Math.max(0,(w.clientHeight-1080*s)/2)+'px'}function send(f,n){try{f.contentWindow.postMessage({type:'preview-goto',idx:n},'*')}catch(e){}}"+
+        "function update(n){idx=Math.max(0,Math.min(total-1,n));if(ready.c)send(cf,idx);cm.textContent=(idx+1)+' / '+total;if(idx+1<total){nf.style.display='';var e=nw.querySelector('.end');if(e)e.remove();if(ready.n)send(nf,idx+1);nm.textContent=(idx+2)+' / '+total}else{nf.style.display='none';if(!nw.querySelector('.end')){var x=document.createElement('div');x.className='end';x.textContent='END OF DECK';nw.appendChild(x)}nm.textContent='END'}notes.innerHTML=meta[idx].notes;count.textContent='슬라이드 '+(idx+1)+' / '+total}"+
+        "window.addEventListener('message',function(e){if(!e.data||e.data.type!=='preview-ready')return;if(e.source===cf.contentWindow){ready.c=true;send(cf,idx);scale(cf)}if(e.source===nf.contentWindow){ready.n=true;send(nf,Math.min(idx+1,total-1));scale(nf)}});function go(n){update(n);if(bc)bc.postMessage({type:'go',idx:idx})}if(bc)bc.onmessage=function(e){if(e.data&&e.data.type==='go')update(e.data.idx)};"+
+        "var started=Date.now();function tick(){var s=Math.floor((Date.now()-started)/1000);document.getElementById('clock').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}setInterval(tick,1000);function reset(){started=Date.now();tick()}document.getElementById('prev').onclick=function(){go(idx-1)};document.getElementById('next').onclick=function(){go(idx+1)};document.getElementById('reset').onclick=reset;"+
+        "document.addEventListener('keydown',function(e){if(['ArrowRight',' ','PageDown'].includes(e.key)){go(idx+1);e.preventDefault()}else if(['ArrowLeft','PageUp'].includes(e.key)){go(idx-1);e.preventDefault()}else if(e.key==='r'||e.key==='R')reset();else if(e.key==='Escape')window.close()});window.addEventListener('resize',function(){scale(cf);scale(nf)});cf.onload=function(){scale(cf)};nf.onload=function(){scale(nf)};cf.src=url+'?preview='+(idx+1);nf.src=url+'?preview='+Math.min(idx+2,total);update(idx)})();<"+"/script></body></html>";
+      }
+    })
+  })();
+  </script>
+</body>
+</html>

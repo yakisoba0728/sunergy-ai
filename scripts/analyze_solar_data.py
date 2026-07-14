@@ -1,3 +1,9 @@
+"""원천 태양광 데이터 5종의 품질·기간·상관·중복 영향을 재현 분석한다.
+
+이 스크립트는 학습 파이프라인과 독립적으로 원본을 읽어 `analysis/tables`,
+`analysis/figures`, `analysis/data_analysis_report.md`를 한 번에 다시 만든다.
+"""
+
 from __future__ import annotations
 
 import math
@@ -20,6 +26,7 @@ FIGURE_DIR = ANALYSIS_DIR / "figures"
 
 @dataclass(frozen=True)
 class DatasetSpec:
+    """원천마다 다른 시간·지역·타깃·설비용량 열의 위치를 선언한다."""
     dataset_id: str
     title: str
     path: Path
@@ -111,11 +118,13 @@ REGION_NORMALIZATION = {
 
 
 def ensure_dirs() -> None:
+    """분석 표와 그림을 저장할 디렉터리를 미리 만든다."""
     TABLE_DIR.mkdir(parents=True, exist_ok=True)
     FIGURE_DIR.mkdir(parents=True, exist_ok=True)
 
 
 def load_dataset(spec: DatasetSpec) -> pd.DataFrame:
+    """명세의 CSV를 읽고 이후 계산에 재사용할 표준 시간 열을 덧붙인다."""
     df = pd.read_csv(spec.path, low_memory=False)
     if spec.dataset_id == "kpx_2025":
         base_date = pd.to_datetime(df["거래일"], errors="coerce")
@@ -133,12 +142,14 @@ def load_dataset(spec: DatasetSpec) -> pd.DataFrame:
 
 
 def pct(value: float | int | None, digits: int = 2) -> str:
+    """결측을 안전하게 처리해 보고서용 백분율 문자열을 만든다."""
     if value is None or pd.isna(value):
         return ""
     return f"{float(value) * 100:.{digits}f}%"
 
 
 def fmt_num(value: Any, digits: int = 2) -> str:
+    """수치 크기에 맞춰 천 단위 구분과 소수 자릿수를 적용한다."""
     if value is None or pd.isna(value):
         return ""
     if isinstance(value, (int, np.integer)):
@@ -149,6 +160,7 @@ def fmt_num(value: Any, digits: int = 2) -> str:
 
 
 def markdown_table(df: pd.DataFrame, floatfmt: str | None = None) -> str:
+    """외부 tabulate 의존성 없이 DataFrame을 Markdown 표로 직렬화한다."""
     if df.empty:
         return ""
 
@@ -177,6 +189,7 @@ def markdown_table(df: pd.DataFrame, floatfmt: str | None = None) -> str:
 
 
 def configure_matplotlib() -> None:
+    """한글과 음수 기호가 운영체제별로 깨지지 않도록 글꼴을 설정한다."""
     available_fonts = {f.name for f in font_manager.fontManager.ttflist}
     for candidate in ["AppleGothic", "NanumGothic", "Arial Unicode MS"]:
         if candidate in available_fonts:
@@ -186,6 +199,7 @@ def configure_matplotlib() -> None:
 
 
 def profile_dataset(spec: DatasetSpec, df: pd.DataFrame) -> dict[str, Any]:
+    """행 수, 기간, 지역 수, 타깃 합계, 키 중복률 등 한 줄 요약을 만든다."""
     row_count = len(df)
     parsed_dates = df["_datetime"] if "_datetime" in df.columns else pd.Series(dtype="datetime64[ns]")
     exact_duplicate_rows = int(df.duplicated().sum())
@@ -214,6 +228,7 @@ def profile_dataset(spec: DatasetSpec, df: pd.DataFrame) -> dict[str, Any]:
 
 
 def missing_profile(spec: DatasetSpec, df: pd.DataFrame) -> pd.DataFrame:
+    """원천의 각 열에 대해 결측 개수와 비율을 계산한다."""
     original_cols = [c for c in df.columns if not c.startswith("_")]
     result = (
         df[original_cols]
@@ -230,6 +245,7 @@ def missing_profile(spec: DatasetSpec, df: pd.DataFrame) -> pd.DataFrame:
 
 
 def numeric_profile(spec: DatasetSpec, df: pd.DataFrame) -> pd.DataFrame:
+    """숫자형 열의 범위·중앙값·평균과 유효 행 수를 요약한다."""
     numeric_cols = [c for c in df.select_dtypes(include=[np.number]).columns if not c.startswith("_")]
     rows: list[dict[str, Any]] = []
     for col in numeric_cols:
@@ -254,6 +270,7 @@ def numeric_profile(spec: DatasetSpec, df: pd.DataFrame) -> pd.DataFrame:
 
 
 def temporal_coverage(spec: DatasetSpec, df: pd.DataFrame) -> pd.DataFrame:
+    """지역/연료 그룹마다 최소·최대 시각 사이의 누락 시간 수를 계산한다."""
     if "_datetime" not in df.columns:
         return pd.DataFrame()
     group_cols: list[str] = []
@@ -296,6 +313,7 @@ def temporal_coverage(spec: DatasetSpec, df: pd.DataFrame) -> pd.DataFrame:
 
 
 def quality_findings(spec: DatasetSpec, df: pd.DataFrame) -> list[dict[str, Any]]:
+    """원천 정의에 맞춘 고신호 품질 규칙을 실행해 조치 가능한 문제를 만든다."""
     findings: list[dict[str, Any]] = []
     rows = len(df)
 
@@ -479,6 +497,7 @@ def quality_findings(spec: DatasetSpec, df: pd.DataFrame) -> list[dict[str, Any]
 
 
 def finding(dataset_id: str, severity: str, issue: str, evidence: str, impact: str, recommendation: str) -> dict[str, str]:
+    """품질 이슈를 보고서 표의 고정 열 구조로 만든다."""
     return {
         "dataset_id": dataset_id,
         "severity": severity,
@@ -491,6 +510,7 @@ def finding(dataset_id: str, severity: str, issue: str, evidence: str, impact: s
 
 
 def annual_generation(spec: DatasetSpec, df: pd.DataFrame) -> pd.DataFrame:
+    """원본 행 기준 연도·지역·연료별 발전량과 용량 지표를 집계한다."""
     if spec.generation_col is None or "_datetime" not in df.columns:
         return pd.DataFrame()
     working = df.copy()
@@ -521,6 +541,7 @@ def annual_generation(spec: DatasetSpec, df: pd.DataFrame) -> pd.DataFrame:
 
 
 def key_deduped_rows(spec: DatasetSpec, df: pd.DataFrame) -> pd.DataFrame:
+    """후보 시간키가 같은 행을 숫자 열 평균으로 축약해 재수록 영향을 제거한다."""
     if spec.generation_col is None or not spec.key_cols or "_datetime" not in df.columns:
         return pd.DataFrame()
     aggregations: dict[str, tuple[str, str]] = {
@@ -545,6 +566,7 @@ def key_deduped_rows(spec: DatasetSpec, df: pd.DataFrame) -> pd.DataFrame:
 
 
 def annual_generation_key_dedup(spec: DatasetSpec, df: pd.DataFrame) -> pd.DataFrame:
+    """후보키 중복 제거 후 연간 발전량을 다시 집계한다."""
     keyed = key_deduped_rows(spec, df)
     if keyed.empty:
         return pd.DataFrame()
@@ -569,6 +591,7 @@ def annual_generation_key_dedup(spec: DatasetSpec, df: pd.DataFrame) -> pd.DataF
 
 
 def monthly_generation(spec: DatasetSpec, df: pd.DataFrame) -> pd.DataFrame:
+    """원본 행 기준 월별 발전량을 지역·연료 단위로 집계한다."""
     if spec.generation_col is None or "_datetime" not in df.columns:
         return pd.DataFrame()
     working = df.copy()
@@ -594,6 +617,7 @@ def monthly_generation(spec: DatasetSpec, df: pd.DataFrame) -> pd.DataFrame:
 
 
 def monthly_generation_key_dedup(spec: DatasetSpec, df: pd.DataFrame) -> pd.DataFrame:
+    """후보키 중복 제거 후 월별 발전량을 집계해 원천 간 비교에 사용한다."""
     keyed = key_deduped_rows(spec, df)
     if keyed.empty:
         return pd.DataFrame()
@@ -613,6 +637,7 @@ def monthly_generation_key_dedup(spec: DatasetSpec, df: pd.DataFrame) -> pd.Data
 
 
 def top_correlations(spec: DatasetSpec, df: pd.DataFrame) -> pd.DataFrame:
+    """숫자 피처와 발전량의 전체/양의 발전 시간 Pearson 상관을 계산한다."""
     if not spec.generation_col or spec.generation_col not in df.columns:
         return pd.DataFrame()
     numeric = df.select_dtypes(include=[np.number]).copy()
@@ -652,6 +677,7 @@ def top_correlations(spec: DatasetSpec, df: pd.DataFrame) -> pd.DataFrame:
 
 
 def jeju_reconciliation(monthly: pd.DataFrame) -> pd.DataFrame:
+    """제주 관련 세 원천의 중복 제거 월합계를 같은 달 기준으로 나란히 맞춘다."""
     frames = []
     source_map = {
         "jeju_status": ("jeju_status", "제주"),
@@ -676,6 +702,7 @@ def jeju_reconciliation(monthly: pd.DataFrame) -> pd.DataFrame:
 
 
 def reconciliation_stats(recon: pd.DataFrame) -> pd.DataFrame:
+    """제주 원천 쌍마다 일치 월 수와 상대 차이 분포를 요약한다."""
     rows = []
     pairs = [
         ("jeju_status", "jeju_training"),
@@ -712,6 +739,7 @@ def reconciliation_stats(recon: pd.DataFrame) -> pd.DataFrame:
 
 
 def deduplication_impact(spec: DatasetSpec, df: pd.DataFrame) -> pd.DataFrame:
+    """원본·완전중복 제거·후보키 제거의 연간 발전량 차이를 비교한다."""
     if spec.generation_col is None or not spec.key_cols or "_datetime" not in df.columns:
         return pd.DataFrame()
     raw = df.copy()
@@ -753,6 +781,7 @@ def deduplication_impact(spec: DatasetSpec, df: pd.DataFrame) -> pd.DataFrame:
 
 
 def target_missing_by_month(spec: DatasetSpec, df: pd.DataFrame) -> pd.DataFrame:
+    """발전량 타깃 결측이 있는 월만 골라 결측률과 관측 합계를 기록한다."""
     if spec.generation_col is None or "_datetime" not in df.columns:
         return pd.DataFrame()
     working = df.copy()
@@ -772,6 +801,7 @@ def target_missing_by_month(spec: DatasetSpec, df: pd.DataFrame) -> pd.DataFrame
 
 
 def write_tables(tables: dict[str, pd.DataFrame]) -> None:
+    """이름이 붙은 모든 분석 표를 UTF-8 CSV로 저장한다."""
     for name, table in tables.items():
         table.to_csv(TABLE_DIR / f"{name}.csv", index=False)
 
@@ -785,6 +815,7 @@ def plot_figures(
     recon: pd.DataFrame,
     corr: pd.DataFrame,
 ) -> None:
+    """핵심 추세·원천 대조·상관 결과를 발표 가능한 PNG로 저장한다."""
     configure_matplotlib()
     plt.rcParams.update({"figure.dpi": 140, "savefig.dpi": 160, "font.size": 10})
 
@@ -879,6 +910,7 @@ def plot_figures(
 
 
 def annual_headlines(annual: pd.DataFrame, annual_key_dedup: pd.DataFrame, dedup_impact: pd.DataFrame) -> dict[str, Any]:
+    """긴 표에서 보고서 본문에 인용할 대표 수치와 상위 지역을 추출한다."""
     result: dict[str, Any] = {}
     nat = annual[annual["dataset_id"] == "national_training"]
     if not nat.empty:
@@ -921,6 +953,7 @@ def render_markdown(
     target_missing_months: pd.DataFrame,
     headlines: dict[str, Any],
 ) -> str:
+    """모든 분석 표와 핵심 수치를 하나의 재현 가능한 Markdown 보고서로 조립한다."""
     lines: list[str] = []
     lines.append("# Sunergy AI Raw Data Analysis")
     lines.append("")
@@ -1139,6 +1172,7 @@ def render_markdown(
 
 
 def main() -> None:
+    """원천별 분석을 실행해 표를 합치고 표·그림·보고서를 일괄 저장한다."""
     ensure_dirs()
     loaded: dict[str, pd.DataFrame] = {}
     profiles: list[dict[str, Any]] = []
@@ -1154,6 +1188,7 @@ def main() -> None:
     dedup_tables: list[pd.DataFrame] = []
     target_missing_tables: list[pd.DataFrame] = []
 
+    # 원천별 계산은 같은 명세 기반 함수를 거치므로 새 데이터셋도 DATASETS에 추가하면 된다.
     for spec in DATASETS:
         df = load_dataset(spec)
         loaded[spec.dataset_id] = df
@@ -1182,6 +1217,7 @@ def main() -> None:
     corr_df = pd.concat([t for t in corr_tables if not t.empty], ignore_index=True)
     dedup_impact_df = pd.concat([t for t in dedup_tables if not t.empty], ignore_index=True)
     target_missing_months_df = pd.concat([t for t in target_missing_tables if not t.empty], ignore_index=True)
+    # 원천 대조에는 재수록 중복이 섞이지 않도록 key-dedup 월합계를 사용한다.
     recon_df = jeju_reconciliation(monthly_key_dedup_df)
     if not recon_df.empty:
         recon_for_stats = recon_df.set_index("month")

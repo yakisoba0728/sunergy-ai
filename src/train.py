@@ -1,3 +1,5 @@
+"""SolarCast AI 모델을 선택·학습·평가하고 재사용 가능한 번들로 저장한다."""
+
 from __future__ import annotations
 
 import json
@@ -40,6 +42,7 @@ CANDIDATE_PARAMS: dict[str, list[dict]] = {
 
 
 def _estimator_family() -> str:
+    """LightGBM 사용 가능 여부에 따라 동일 목적의 sklearn 폴백을 선택한다."""
     try:
         import lightgbm  # noqa: F401
 
@@ -49,6 +52,7 @@ def _estimator_family() -> str:
 
 
 def make_estimator(random_state: int = 42, params: dict | None = None):
+    """현재 환경의 estimator 이름과 지정 파라미터로 만든 회귀기를 반환한다."""
     family = _estimator_family()
     chosen = dict(CANDIDATE_PARAMS[family][0] if params is None else params)
     if family == "lightgbm":
@@ -59,6 +63,7 @@ def make_estimator(random_state: int = 42, params: dict | None = None):
 
 
 def make_preprocessor(features: list[str]) -> ColumnTransformer:
+    """범주형 one-hot 인코딩과 수치형 중앙값 대치를 묶은 전처리를 만든다."""
     categorical = [column for column in features if column in {"region", "source"}]
     numeric = [column for column in features if column not in categorical]
     return ColumnTransformer(
@@ -71,11 +76,13 @@ def make_preprocessor(features: list[str]) -> ColumnTransformer:
 
 
 def prepare_xy(frame: pd.DataFrame, features: list[str], target: str):
+    """타깃이 있는 행만 남겨 학습 입력 X와 실수형 y로 나눈다."""
     usable = frame.dropna(subset=[target]).copy()
     return usable[features], usable[target].astype(float)
 
 
 def make_pipeline(features: list[str], estimator) -> Pipeline:
+    """학습과 서빙에서 동일 전처리를 쓰도록 전처리기와 회귀기를 결합한다."""
     return Pipeline(
         [
             ("preprocess", make_preprocessor(features)),
@@ -85,6 +92,7 @@ def make_pipeline(features: list[str], estimator) -> Pipeline:
 
 
 def _concat_frames(*frames: pd.DataFrame) -> pd.DataFrame:
+    """비어 있지 않은 프레임만 복사해 하나로 합친다."""
     nonempty = [frame.copy() for frame in frames if frame is not None and not frame.empty]
     if not nonempty:
         return pd.DataFrame()
@@ -92,6 +100,7 @@ def _concat_frames(*frames: pd.DataFrame) -> pd.DataFrame:
 
 
 def _resolve_fit_frame(train: pd.DataFrame, val: pd.DataFrame, fallback: pd.DataFrame) -> pd.DataFrame:
+    """소형 테스트 데이터에서도 학습할 수 있도록 비어 있지 않은 대체 분할을 고른다."""
     if not train.empty:
         return train.copy()
     fit_frame = _concat_frames(val, fallback)
@@ -101,6 +110,7 @@ def _resolve_fit_frame(train: pd.DataFrame, val: pd.DataFrame, fallback: pd.Data
 
 
 def _resolve_eval_frame(test: pd.DataFrame, val: pd.DataFrame, fallback: pd.DataFrame) -> pd.DataFrame:
+    """test를 우선하되 비어 있으면 val, 마지막으로 학습 프레임을 평가에 쓴다."""
     if not test.empty:
         return test.copy()
     if not val.empty:
@@ -109,6 +119,7 @@ def _resolve_eval_frame(test: pd.DataFrame, val: pd.DataFrame, fallback: pd.Data
 
 
 def _feature_importance(model: Pipeline) -> pd.DataFrame:
+    """지원하는 트리 모델의 변환 후 피처 이름과 중요도를 표로 만든다."""
     estimator = model.named_steps["model"]
     if not hasattr(estimator, "feature_importances_"):
         return pd.DataFrame()
@@ -132,6 +143,7 @@ def _select_and_fit(
     target: str,
     clip_bounds: tuple[float | None, float | None],
 ) -> tuple[Pipeline, pd.DataFrame, pd.Series, np.ndarray, dict]:
+    """검증셋으로 후보를 고르고 train+val로 재학습한 뒤 test를 한 번 평가한다."""
     candidates = CANDIDATE_PARAMS[_estimator_family()]
     lower, upper = clip_bounds
     fit_frame = _resolve_fit_frame(train, val, test)
@@ -143,6 +155,7 @@ def _select_and_fit(
     selection: list[dict] = []
     best_params = candidates[0]
     final_fit_frame = fit_frame
+    # test는 후보 선택에 절대 사용하지 않아 최종 지표가 튜닝에 누수되지 않게 한다.
     if not train.empty and not val.empty and len(candidates) > 1:
         x_train, y_train = prepare_xy(train, features, target)
         x_val, y_val = prepare_xy(val, features, target)
@@ -175,6 +188,7 @@ def _fit_generation_baseline(
     test: pd.DataFrame,
     features: list[str],
 ) -> dict[str, float]:
+    """복잡한 모델의 개선 폭을 비교할 선형 발전량 기준 모델을 평가한다."""
     baseline = Pipeline(
         [
             ("preprocess", make_preprocessor(features)),
@@ -191,7 +205,9 @@ def _fit_generation_baseline(
 
 
 def _production_features(df: pd.DataFrame, target: str) -> list[str]:
+    """실서비스에서 알 수 없는 타깃 이력과 반대 타깃 열을 입력에서 제외한다."""
     features = feature_columns(df, target=target)
+    # 과거 실측 발전량은 탐색에는 유용하지만 수동 예측 시점에는 없어 직렬화하지 않는다.
     excluded = set(_TARGET_HISTORY_FEATURES)
     if target == "utilization":
         excluded.add("generation_mwh")
@@ -201,6 +217,7 @@ def _production_features(df: pd.DataFrame, target: str) -> list[str]:
 
 
 def _build_metadata(frame: pd.DataFrame, info: dict, test_metrics: dict) -> dict:
+    """모델 출처와 재현 범위를 확인할 수 있는 학습 메타데이터를 만든다."""
     trained_at = datetime.now(timezone.utc)
     return {
         "model_version": trained_at.strftime("%Y%m%d%H%M%S"),
@@ -215,6 +232,11 @@ def _build_metadata(frame: pd.DataFrame, info: dict, test_metrics: dict) -> dict
 
 
 def train_all(root: Path = Path(".")) -> dict:
+    """전체 원천에서 이용률·직접 발전량·선형 기준 모델을 학습하고 산출물을 저장한다.
+
+    주 모델은 이용률을 예측해 설비용량을 곱하는 경로다. 직접 발전량 모델과
+    선형 모델은 이 설계가 실제로 나은지 비교하는 대조군으로 함께 평가한다.
+    """
     root = Path(root)
     models_dir = root / "models"
     outputs_dir = root / "outputs"
@@ -228,6 +250,7 @@ def train_all(root: Path = Path(".")) -> dict:
     supervised = featured.dropna(subset=["generation_mwh"]).copy()
     train, val, test = time_split(supervised)
 
+    # 이용률 모델은 양의 용량이 있는 행만, 직접 모델은 발전량이 있는 모든 행을 사용한다.
     utilization_frame = supervised.dropna(subset=["utilization", "capacity_mw"]).copy()
     util_train, util_val, util_test = time_split(utilization_frame)
     util_features = _production_features(utilization_frame, target="utilization")
@@ -341,6 +364,7 @@ def train_all(root: Path = Path(".")) -> dict:
 
 
 def main() -> None:
+    """저장소 루트를 기준으로 전체 학습을 실행하고 지표를 표준 출력에 표시한다."""
     metrics = train_all()
     print(json.dumps(metrics, ensure_ascii=False, indent=2))
 
