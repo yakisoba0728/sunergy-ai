@@ -167,3 +167,79 @@ def test_copy_describes_real_preprocessing_imputation_and_full_day_curve():
 
     assert 'data-chart="24-hour-forecast"' in html
     assert all(f'>{hour}</text>' in html for hour in ("00", "06", "12", "18", "24"))
+
+
+def test_cover_introduces_all_three_team_members_with_local_portraits():
+    html = PRESENTATION.read_text(encoding="utf-8")
+    slides = re.findall(r'<section class="slide\b[^>]*>(.*?)</section>', html, re.S)
+    cover = slides[0]
+    cards = re.findall(r'<article class="team-member"[^>]*>(.*?)</article>', cover, re.S)
+
+    expected_members = (
+        (
+            "assets/team/jang-wonjun.jpg",
+            "장원준 프로필 사진",
+            "팀장",
+            "장원준",
+            "데이터 전처리, 발표자료 제작",
+            "portrait-jang",
+        ),
+        (
+            "assets/team/lee-juhan.jpg",
+            "이주한 프로필 사진",
+            "팀원",
+            "이주한",
+            "데이터 수집, 대본 작성, 발표",
+            "portrait-lee",
+        ),
+        (
+            "assets/team/kim-donghyeok.jpg",
+            "김동혁 프로필 사진",
+            "팀원",
+            "김동혁",
+            "데이터 전처리, 모델 학습, 발표자료 제작",
+            "portrait-kim",
+        ),
+    )
+
+    for src, *_ in expected_members:
+        asset = PRESENTATION.parent / src
+        assert asset.is_file()
+        assert asset.stat().st_size < 500 * 1024
+
+    assert cover.count('class="team-roster"') == 1
+    assert cover.count('class="team-member"') == 3
+    assert cover.count('class="solar-visual') == 1
+    assert sum(slide.count('class="team-roster"') for slide in slides[1:]) == 0
+    assert sum(slide.count('class="team-member"') for slide in slides[1:]) == 0
+    assert sum(slide.count('class="solar-visual') for slide in slides[1:]) == 0
+
+    actual_members = []
+    for card in cards:
+        image = re.search(r'<img class="([^"]+)" src="([^"]+)" alt="([^"]+)">', card)
+        role = re.search(r'<span class="team-role">([^<]+)</span>', card)
+        name = re.search(r'<strong class="team-name">([^<]+)</strong>', card)
+        duty = re.search(r'<p class="team-duty">([^<]+)</p>', card)
+        assert image and role and name and duty
+        image_classes, src, alt = image.groups()
+        portrait_class = next(
+            class_name for class_name in image_classes.split() if class_name.startswith("portrait-")
+        )
+        assert "team-portrait" in image_classes.split()
+        actual_members.append((src, alt, role.group(1), name.group(1), duty.group(1), portrait_class))
+
+    assert actual_members == list(expected_members)
+
+    portrait_css = re.search(r'\.team-portrait\s*\{(.*?)\}', html, re.S)
+    assert portrait_css and "object-fit: cover" in portrait_css.group(1)
+    assert ".portrait-jang { object-position: 50% 32%; }" in html
+    assert ".portrait-lee { object-position: 50% 43%; }" in html
+    assert ".portrait-kim { object-position: 50% 38%; }" in html
+    assert ".cover-solar-decoration" in html
+
+    assert "날씨로 미리 보는" in cover
+    assert "태양광 발전량" in cover
+    assert "기상 데이터를 실제로 작동하는 발전량 예측 프로그램으로 연결했습니다." in cover
+    assert "팀장 장원준" in cover
+    assert "팀원 이주한과 김동혁" in cover
+    assert "발표는 제가, 이주한이 맡았습니다" in cover

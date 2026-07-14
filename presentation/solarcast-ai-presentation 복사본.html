@@ -286,7 +286,7 @@
     .cover-layout {
       flex: 1;
       display: grid;
-      grid-template-columns: 1.24fr .76fr;
+      grid-template-columns: 1.08fr .92fr;
       align-items: center;
       gap: clamp(20px, 3vw, 60px);
       padding-bottom: 4%;
@@ -317,6 +317,92 @@
     }
     .speaker-meta strong { display: block; color: var(--text-strong); font-size: clamp(14px, 1.12vw, 21px); }
     .speaker-meta span { color: var(--muted); font-size: clamp(11px, .88vw, 16px); }
+    .cover-team-panel {
+      position: relative;
+      min-width: 0;
+      width: 100%;
+      display: grid;
+      align-items: center;
+      isolation: isolate;
+    }
+    .team-roster {
+      position: relative;
+      z-index: 2;
+      display: grid;
+      gap: clamp(9px, 1.15vh, 16px);
+    }
+    .team-member {
+      position: relative;
+      min-width: 0;
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: center;
+      gap: clamp(12px, 1.25vw, 22px);
+      padding: clamp(10px, 1.05vw, 18px);
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: clamp(16px, 1.35vw, 24px);
+      background: linear-gradient(135deg, rgba(41,46,66,.96), rgba(36,40,59,.88));
+      box-shadow: 0 16px 32px rgba(4, 6, 16, .2);
+    }
+    .team-member::before {
+      content: "";
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 3px;
+      background: linear-gradient(180deg, var(--member-accent, var(--accent)), transparent 92%);
+    }
+    .team-member::after {
+      content: "";
+      position: absolute;
+      width: 110px;
+      height: 110px;
+      right: -60px;
+      bottom: -72px;
+      border-radius: 50%;
+      background: color-mix(in srgb, var(--member-accent, var(--accent)) 14%, transparent);
+      pointer-events: none;
+    }
+    .team-portrait {
+      position: relative;
+      z-index: 1;
+      width: clamp(70px, 5.5vw, 104px);
+      height: clamp(76px, 6vw, 112px);
+      display: block;
+      object-fit: cover;
+      border: 1px solid color-mix(in srgb, var(--member-accent, var(--accent)) 34%, var(--line));
+      border-radius: clamp(13px, 1vw, 18px);
+      background: var(--bg-deep);
+      box-shadow: 0 10px 24px rgba(4, 6, 16, .28);
+    }
+    .portrait-jang { object-position: 50% 32%; }
+    .portrait-lee { object-position: 50% 43%; }
+    .portrait-kim { object-position: 50% 38%; }
+    .team-copy { position: relative; z-index: 1; min-width: 0; }
+    .team-heading { display: flex; align-items: center; gap: 10px; margin-bottom: 7px; }
+    .team-role {
+      display: inline-flex;
+      padding: 4px 8px;
+      border: 1px solid color-mix(in srgb, var(--member-accent, var(--accent)) 32%, transparent);
+      border-radius: 999px;
+      color: var(--member-accent, var(--accent));
+      background: color-mix(in srgb, var(--member-accent, var(--accent)) 9%, transparent);
+      font: 700 clamp(9px, .65vw, 12px) var(--font-mono);
+      letter-spacing: .06em;
+      white-space: nowrap;
+    }
+    .team-name {
+      color: var(--text-strong);
+      font-size: clamp(17px, 1.35vw, 25px);
+      line-height: 1.2;
+    }
+    .team-duty {
+      margin: 0;
+      color: var(--muted);
+      font-size: clamp(11px, .83vw, 15px);
+      line-height: 1.48;
+      word-break: keep-all;
+    }
     .solar-visual {
       position: relative;
       width: min(32vw, 52vh);
@@ -332,6 +418,17 @@
     .solar-orbit.outer { stroke:rgba(115,218,202,.42); stroke-dasharray:5 8; }
     .orbit-spin-group { transform-origin:160px 160px; }
     .solar-ray { stroke:rgba(255,199,119,.62); stroke-width:2; stroke-linecap:round; }
+    .cover-solar-decoration {
+      position: absolute;
+      z-index: 0;
+      right: -12%;
+      bottom: -10%;
+      width: min(24vw, 40vh);
+      margin: 0;
+      opacity: .12;
+      filter: saturate(.75);
+      pointer-events: none;
+    }
 
     /* Slide 2 */
     .reason-layout { flex: 1; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: clamp(14px, 1.7vw, 30px); padding-bottom: 5%; }
@@ -721,7 +818,9 @@
     @media (max-width: 900px) {
       .slide { padding: 34px 42px; }
       .deck-footer { left: 42px; right: 42px; bottom: 22px; }
-      .cover-layout { grid-template-columns: 1.3fr .7fr; }
+      .cover-layout { grid-template-columns: 1.02fr .98fr; }
+      .team-member { gap: 10px; padding: 9px; }
+      .team-portrait { width: 64px; height: 72px; }
       .reason-card { min-height: 70%; }
       .card { border-radius: 16px; }
     }
@@ -742,38 +841,56 @@
             <span class="eyebrow">SOLARCAST AI · 8 MIN PROJECT</span>
             <h1 style="margin-top:24px">날씨로 미리 보는<br><span class="cover-title-mark">태양광 발전량</span></h1>
             <p class="lede">기상 데이터를 실제로 작동하는 발전량 예측 프로그램으로 연결했습니다.</p>
-            <div class="speaker-line">
-              <div class="speaker-avatar">이</div>
-              <div class="speaker-meta">
-                <strong>장원준 팀 · 이주한</strong>
-                <span>고등학교 기술연수 프로젝트 발표</span>
-              </div>
-            </div>
           </div>
-          <div class="solar-visual" aria-hidden="true">
-            <svg viewBox="0 0 320 320">
-              <defs>
-                <radialGradient id="solar-core-gradient" cx="35%" cy="30%">
-                  <stop offset="0" stop-color="#fff4c7"/><stop offset=".18" stop-color="#ffd37d"/><stop offset=".68" stop-color="#ff9e64"/><stop offset="1" stop-color="#e85d44"/>
-                </radialGradient>
-              </defs>
-              <circle class="solar-orbit" data-motion="trace" style="--motion-duration:900ms" pathLength="1" cx="160" cy="160" r="104"/>
-              <circle class="solar-orbit outer" data-motion="trace" style="--motion-duration:1200ms;--motion-delay:180ms" pathLength="1" cx="160" cy="160" r="138"/>
-              <g data-motion="pop" style="--motion-delay:360ms">
-                <path class="solar-ray" d="M160 56V34M160 286v-22M56 160H34M286 160h-22M86 86 70 70M250 250l-16-16M234 86l16-16M70 250l16-16"/>
-              </g>
-              <circle class="solar-core" data-motion="solar-breathe" cx="160" cy="160" r="68"/>
-              <g class="orbit-spin-group" data-motion="orbit">
-                <circle cx="260" cy="160" r="8" fill="#73daca"/>
-                <circle cx="260" cy="160" r="15" fill="none" stroke="rgba(115,218,202,.28)"/>
-              </g>
-            </svg>
+          <div class="cover-team-panel">
+            <div class="solar-visual cover-solar-decoration" aria-hidden="true">
+              <svg viewBox="0 0 320 320">
+                <defs>
+                  <radialGradient id="solar-core-gradient" cx="35%" cy="30%">
+                    <stop offset="0" stop-color="#fff4c7"/><stop offset=".18" stop-color="#ffd37d"/><stop offset=".68" stop-color="#ff9e64"/><stop offset="1" stop-color="#e85d44"/>
+                  </radialGradient>
+                </defs>
+                <circle class="solar-orbit" data-motion="trace" style="--motion-duration:900ms" pathLength="1" cx="160" cy="160" r="104"/>
+                <circle class="solar-orbit outer" data-motion="trace" style="--motion-duration:1200ms;--motion-delay:180ms" pathLength="1" cx="160" cy="160" r="138"/>
+                <g data-motion="pop" style="--motion-delay:360ms">
+                  <path class="solar-ray" d="M160 56V34M160 286v-22M56 160H34M286 160h-22M86 86 70 70M250 250l-16-16M234 86l16-16M70 250l16-16"/>
+                </g>
+                <circle class="solar-core" data-motion="solar-breathe" cx="160" cy="160" r="68"/>
+                <g class="orbit-spin-group" data-motion="orbit">
+                  <circle cx="260" cy="160" r="8" fill="#73daca"/>
+                  <circle cx="260" cy="160" r="15" fill="none" stroke="rgba(115,218,202,.28)"/>
+                </g>
+              </svg>
+            </div>
+            <div class="team-roster" aria-label="프로젝트 팀원">
+              <article class="team-member" data-motion="fade-rise" style="--motion-delay:180ms;--member-accent:var(--sun)">
+                <img class="team-portrait portrait-jang" src="assets/team/jang-wonjun.jpg" alt="장원준 프로필 사진">
+                <div class="team-copy">
+                  <div class="team-heading"><span class="team-role">팀장</span><strong class="team-name">장원준</strong></div>
+                  <p class="team-duty">데이터 전처리, 발표자료 제작</p>
+                </div>
+              </article>
+              <article class="team-member" data-motion="fade-rise" style="--motion-delay:300ms;--member-accent:var(--energy)">
+                <img class="team-portrait portrait-lee" src="assets/team/lee-juhan.jpg" alt="이주한 프로필 사진">
+                <div class="team-copy">
+                  <div class="team-heading"><span class="team-role">팀원</span><strong class="team-name">이주한</strong></div>
+                  <p class="team-duty">데이터 수집, 대본 작성, 발표</p>
+                </div>
+              </article>
+              <article class="team-member" data-motion="fade-rise" style="--motion-delay:420ms;--member-accent:var(--accent)">
+                <img class="team-portrait portrait-kim" src="assets/team/kim-donghyeok.jpg" alt="김동혁 프로필 사진">
+                <div class="team-copy">
+                  <div class="team-heading"><span class="team-role">팀원</span><strong class="team-name">김동혁</strong></div>
+                  <p class="team-duty">데이터 전처리, 모델 학습, 발표자료 제작</p>
+                </div>
+              </article>
+            </div>
           </div>
         </div>
       </div>
       <footer class="deck-footer"><span>SOLARCAST / INTRO</span><span class="slide-number" data-current="1" data-total="10"></span></footer>
       <aside class="notes">
-        <p>안녕하세요. 이번 <strong>SolarCast AI(에이아이) 프로젝트</strong> 발표를 맡은 장원준 팀의 이주한입니다. 날씨로 태양광 발전량을 미리 보는 프로그램을 소개하겠습니다.</p>
+        <p>안녕하세요. 저희 팀은 팀장 장원준, 팀원 이주한과 김동혁으로 구성되어 있고, 이번 <strong>SolarCast AI(에이아이) 프로젝트</strong> 발표는 제가, 이주한이 맡았습니다. 날씨로 태양광 발전량을 미리 보는 프로그램을 소개하겠습니다.</p>
         <p>제가 올해 발표에서 조금 좋지 않은 경험이 있어서 오늘도 살짝 긴장되는데요. 말이 잠깐 느려지더라도 프로젝트를 만든 과정에 집중해서 편하게 들어주시면 감사하겠습니다.</p>
         <p>오늘은 어려운 인공지능 이론부터 시작하지 않겠습니다. 왜 이 주제를 골랐고, 어떤 공공 데이터를 모았으며, 예측 결과를 실제 화면으로 어떻게 연결했는지 순서대로 보여드리겠습니다. 그럼 시작하겠습니다.</p>
       </aside>
