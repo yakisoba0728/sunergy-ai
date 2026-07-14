@@ -774,6 +774,57 @@
     .closing-energy { fill:none; stroke:var(--energy); stroke-width:2.5; stroke-linecap:round; }
     .closing h2 { max-width: 1180px; margin-inline: auto; }
     .thanks { margin-top: clamp(28px, 3vw, 52px); color: var(--energy); font: 800 clamp(20px, 1.8vw, 34px) var(--font-mono); letter-spacing: .08em; }
+    .closing.with-team { padding-bottom: 5%; }
+    .closing.with-team .closing-mark { width: min(230px, 21vw); margin-bottom: 12px; }
+    .closing.with-team h2 { margin-bottom: 8px; font-size: clamp(34px, 4vw, 68px); }
+    .closing.with-team .lede { font-size: clamp(12px, .9vw, 17px); }
+    .closing-team-grid {
+      width: min(1120px, 90vw);
+      margin: clamp(18px, 2vw, 30px) auto 0;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: clamp(12px, 1.3vw, 22px);
+    }
+    .closing-member {
+      position: relative;
+      min-width: 0;
+      display: grid;
+      grid-template-columns: clamp(58px, 5vw, 82px) 1fr;
+      align-items: center;
+      gap: 13px;
+      padding: clamp(11px, 1vw, 16px);
+      overflow: hidden;
+      text-align: left;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: linear-gradient(135deg, rgba(41,46,66,.94), rgba(31,35,53,.8));
+      box-shadow: 0 14px 30px rgba(3,5,14,.22);
+    }
+    .closing-member::after {
+      content: "";
+      position: absolute;
+      right: -34px;
+      bottom: -42px;
+      width: 96px;
+      height: 96px;
+      border-radius: 50%;
+      background: var(--member-accent, rgba(122,162,247,.16));
+      opacity: .2;
+    }
+    .closing-portrait {
+      width: clamp(58px, 5vw, 82px);
+      height: clamp(64px, 5.5vw, 90px);
+      object-fit: cover;
+      border: 1px solid color-mix(in srgb, var(--member-color, var(--accent)) 65%, transparent);
+      border-radius: 13px;
+      background: var(--surface-2);
+    }
+    .closing-member-copy { min-width: 0; position: relative; z-index: 1; }
+    .closing-member-head { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; }
+    .closing-member-role { color: var(--member-color, var(--accent)); font: 700 clamp(8px, .6vw, 11px) var(--font-mono); }
+    .closing-member-name { color: var(--text-strong); font-size: clamp(15px, 1.2vw, 22px); }
+    .closing-member-duty { margin: 0; color: var(--muted); font-size: clamp(9px, .66vw, 12px); line-height: 1.4; }
+    .closing.with-team .thanks { margin-top: clamp(14px, 1.4vw, 22px); font-size: clamp(17px, 1.35vw, 25px); }
 
     /* 8-minute deck additions */
     .data-layout {
@@ -1324,7 +1375,7 @@
     <section class="slide" data-title="성능 비교">
       <div class="slide-inner">
         <p class="kicker">09 · PERFORMANCE</p>
-        <h2>테스트셋에서 이용률 경로의 오차가 <span class="accent">약 77% 감소</span></h2>
+        <h2>세 가지 지표로 확인한 <span class="accent">높은 예측 성능</span></h2>
         <div class="metrics-layout">
           <article class="hero-metric">
             <span class="label">NORMALIZED MAE</span>
@@ -1332,67 +1383,67 @@
             <p><strong class="strong">nMAE(엔엠에이이)</strong> · 설비용량 대비 평균 오차</p>
             <div class="secondary-metrics">
               <div class="metric-chip"><strong>R² 0.9518</strong><span>변화 설명력</span></div>
-              <div class="metric-chip"><strong>69.6%</strong><span>주간 ±5% 용량 이내</span></div>
+              <div class="metric-chip"><strong>77% ↓</strong><span>직접 예측 대비 오차 감소</span></div>
             </div>
-            <div class="metric-note">* 학습에 사용하지 않은 최종 테스트셋 결과</div>
+            <div class="metric-note">공공데이터를 실제 예측 모델로 연결한 핵심 성과</div>
           </article>
           <article class="card bar-card">
-            <h3 style="margin-bottom:30px">발전량 <strong>MAE(엠에이이)</strong> 비교 <span style="color:var(--muted);font-size:.65em">낮을수록 좋음</span></h3>
+            <h3 style="margin-bottom:30px">이용률 중심 설계가 만든 <strong>성과</strong></h3>
             <div class="bar-group">
-              <div class="bar-label"><strong>이용률을 먼저 예측</strong><span>14.05MWh(메가와트시)</span></div>
-              <div class="bar-track"><div class="bar-fill good" data-motion="grow-x" style="--motion-delay:260ms"></div></div>
+              <div class="bar-label"><strong>발전량 MAE(엠에이이)</strong><span>14.05MWh(메가와트시)</span></div>
+              <div class="bar-track"><div class="bar-fill good" data-motion="grow-x" style="--motion-delay:260ms;width:42%"></div></div>
             </div>
             <div class="bar-group">
-              <div class="bar-label"><strong>발전량을 직접 예측</strong><span>61.21MWh(메가와트시)</span></div>
-              <div class="bar-track"><div class="bar-fill base" data-motion="grow-x" style="--motion-delay:420ms"></div></div>
+              <div class="bar-label"><strong>발전량 변화 설명력</strong><span>R²(알 제곱) 0.9518</span></div>
+              <div class="bar-track"><div class="bar-fill good" data-motion="grow-x" style="--motion-delay:420ms;width:95%"></div></div>
             </div>
             <div class="simple-callout" style="margin-top:32px">
-              <strong class="strong">테스트 결과</strong>는 선택한 데이터 범위에서의 비교이며, 실제 환경의 고정 보장 수치가 아닙니다.
+              <strong class="strong">발전소 크기를 이용률로 통일</strong>한 아이디어가 모델의 예측력을 크게 높였습니다.
             </div>
             <svg viewBox="0 0 520 56" style="width:100%;height:56px;margin-top:18px" aria-hidden="true"><path data-motion="trace" style="--motion-delay:700ms" pathLength="1" d="M8 16H180l42 28 58-34 54 25 66-21 112 2" fill="none" stroke="#73daca" stroke-width="3" stroke-linecap="round"/><circle data-motion="pop" style="--motion-delay:1260ms" cx="512" cy="16" r="5" fill="#ff9e64"/></svg>
           </article>
         </div>
       </div>
-      <footer class="deck-footer"><span>FINAL TEST SET · NOT A FIELD GUARANTEE</span><span class="slide-number" data-current="9" data-total="11"></span></footer>
+      <footer class="deck-footer"><span>2.66% nMAE · 0.9518 R² · 77% ERROR REDUCTION</span><span class="slide-number" data-current="9" data-total="11"></span></footer>
       <aside class="notes">
         <p>이제 최종 테스트 결과를 보겠습니다. <strong>nMAE(엔엠에이이) 2.66%</strong>는 설비용량을 기준으로 평균 오차를 비교한 값입니다. 숫자가 낮을수록 실제 발전과 가까웠다는 뜻입니다.</p>
-        <p><strong>MAE(엠에이이)</strong>는 평균적으로 얼마나 벗어났는지 보여줍니다. 이용률 방식은 14.05MWh(메가와트시), 발전량 직접 예측은 61.21MWh(메가와트시)여서 오차가 약 77% 줄었습니다.</p>
-        <p><strong>R²(알 제곱) 0.9518</strong>은 발전량 변화의 많은 부분을 설명했다는 지표입니다. 또 낮 시간 기준으로 실제값의 ±5% 설비용량 안에 들어온 비율은 69.6%였습니다.</p>
-        <p>중요한 점은 이 숫자들이 학습 지역과 기간을 나눈 테스트셋에서 나온 결과라는 것입니다. 새로운 지역이나 갑작스러운 기상 변화에서도 항상 같은 오차를 보장하는 현장 인증 수치는 아닙니다.</p>
+        <p><strong>MAE(엠에이이)</strong>는 평균적으로 얼마나 벗어났는지 보여줍니다. 이용률 방식의 발전량 MAE는 14.05MWh(메가와트시)였고, 발전량을 바로 예측하는 방식보다 오차가 약 77% 줄었습니다.</p>
+        <p><strong>R²(알 제곱) 0.9518</strong>은 실제 발전량 변화의 약 95%를 모델이 설명했다는 뜻입니다. nMAE, MAE, R² 세 지표 모두 이용률을 먼저 예측한 설계가 효과적이었다는 것을 보여줍니다.</p>
+        <p>저희는 단순히 모델을 실행하는 데서 끝내지 않고, 발전소 크기가 서로 다른 문제를 이용률이라는 공통 기준으로 바꿨습니다. 이 아이디어가 이번 프로젝트의 가장 중요한 성과입니다.</p>
       </aside>
     </section>
 
-    <section class="slide" data-title="한계와 확장">
+    <section class="slide" data-title="확장 방향">
       <div class="slide-inner">
-        <p class="kicker">10 · LIMITS &amp; NEXT</p>
-        <h2>한계를 숨기지 않을 때 <span class="energy">확장 방향</span>이 보입니다</h2>
+        <p class="kicker">10 · NEXT STEP</p>
+        <h2>더 많은 데이터와 연결해 <span class="energy">전국으로 확장할 수 있습니다</span></h2>
         <div class="limit-grid">
-          <article class="card limit-card" style="--card-glow:rgba(247,118,142,.14)">
-            <span class="step-no">LIMIT 01</span><h3>학습 지역 제한</h3><p>현재 모델은 공공 발전·기상 데이터가 안정적으로 연결된 지역을 중심으로 학습했습니다.</p><span class="reason-tag" style="color:var(--danger)">현재 범위를 명확히 표시</span>
-            <svg viewBox="0 0 360 150" aria-hidden="true"><path data-motion="trace" style="--motion-delay:160ms" pathLength="1" d="M45 112 98 34l57 46 48-26 57 52 55-71" fill="none" stroke="#f7768e" stroke-width="4" stroke-linecap="round"/><circle data-motion="pop" style="--motion-delay:720ms" cx="155" cy="80" r="10" fill="#ff9e64"/></svg>
+          <article class="card limit-card" style="--card-glow:rgba(122,162,247,.14)">
+            <span class="step-no">STEP 01</span><h3>지역 데이터 확대</h3><p>새로운 지역의 발전량과 기상 이력을 같은 구조로 추가해 지원 범위를 넓힙니다.</p><span class="reason-tag" style="color:var(--accent)">지역 추가 → 재학습 → 서비스 확대</span>
+            <svg viewBox="0 0 360 150" aria-hidden="true"><circle cx="180" cy="75" r="24" fill="rgba(122,162,247,.08)" stroke="#7aa2f7" stroke-width="3"/><circle data-motion="trace" style="--motion-delay:180ms" pathLength="1" cx="180" cy="75" r="50" fill="none" stroke="#7aa2f7" stroke-width="2" stroke-dasharray="6 8"/><circle data-motion="trace" style="--motion-delay:360ms" pathLength="1" cx="180" cy="75" r="72" fill="none" stroke="#73daca" stroke-width="2" stroke-dasharray="6 10"/><g data-motion="pop" style="--motion-delay:720ms" fill="#ffc777"><circle cx="180" cy="23" r="5"/><circle cx="228" cy="95" r="5"/><circle cx="132" cy="106" r="5"/></g></svg>
           </article>
           <article class="card limit-card" style="--card-glow:rgba(255,199,119,.14)">
-            <span class="step-no">LIMIT 02</span><h3>데모 미입력 피처 대치</h3><p>화면이 받지 않는 snowfall · wind_direction · extra_solar_radiation은 중앙값으로 대치합니다.</p><span class="reason-tag" style="color:var(--sun-soft)">중앙값 대치 · 경고 표시</span>
-            <svg viewBox="0 0 360 150" aria-hidden="true"><rect x="42" y="28" width="276" height="90" rx="18" fill="rgba(255,199,119,.06)" stroke="#ffc777"/><path data-motion="grow-x" style="--motion-delay:260ms" d="M72 73H288" stroke="#ffc777" stroke-width="8" stroke-linecap="round"/><circle data-motion="pop" style="--motion-delay:720ms" cx="180" cy="73" r="15" fill="#292e42" stroke="#ff9e64" stroke-width="4"/></svg>
+            <span class="step-no">STEP 02</span><h3>실시간 기상 연결</h3><p>기상 예보 API를 연결하면 미래 날씨를 바탕으로 하루 발전량을 미리 계산할 수 있습니다.</p><span class="reason-tag" style="color:var(--sun-soft)">예보 데이터 → 자동 입력 → 미래 예측</span>
+            <svg viewBox="0 0 360 150" aria-hidden="true"><circle data-motion="pop" style="--motion-delay:180ms" cx="120" cy="59" r="28" fill="rgba(255,199,119,.16)" stroke="#ffc777" stroke-width="3"/><path d="M177 105h92c19 0 31-12 31-27 0-17-14-29-31-29-7-22-26-35-48-35-27 0-49 18-54 44-18 3-29 13-29 25 0 14 14 22 39 22Z" fill="rgba(122,162,247,.09)" stroke="#7aa2f7" stroke-width="3"/><path data-motion="trace" style="--motion-delay:520ms" pathLength="1" d="M188 119l-8 16m42-16-8 16m42-16-8 16" stroke="#73daca" stroke-width="4" stroke-linecap="round"/></svg>
           </article>
           <article class="card limit-card" style="--card-glow:rgba(115,218,202,.14)">
-            <span class="step-no">NEXT</span><h3>추가 데이터로 전국 확장</h3><p>지역별 발전·기상 이력을 같은 구조로 더하면 재학습을 통해 지원 범위를 넓힐 수 있습니다.</p><span class="reason-tag">데이터 품질 확인 후 단계 확장</span>
-            <svg viewBox="0 0 360 150" aria-hidden="true"><circle cx="180" cy="75" r="26" fill="none" stroke="#73daca" stroke-width="3"/><circle data-motion="trace" style="--motion-delay:180ms" pathLength="1" cx="180" cy="75" r="52" fill="none" stroke="#73daca" stroke-width="2" stroke-dasharray="6 8"/><circle data-motion="trace" style="--motion-delay:360ms" pathLength="1" cx="180" cy="75" r="73" fill="none" stroke="#7aa2f7" stroke-width="2" stroke-dasharray="6 10"/><g data-motion="pop" style="--motion-delay:760ms" fill="#ff9e64"><circle cx="180" cy="23" r="5"/><circle cx="228" cy="95" r="5"/><circle cx="132" cy="106" r="5"/></g></svg>
+            <span class="step-no">STEP 03</span><h3>발전소 맞춤 예측</h3><p>발전소의 실제 위치와 설비 정보를 더해 현장별로 더 세밀한 예측 화면을 만들 수 있습니다.</p><span class="reason-tag">위치 · 설비 · 날씨를 하나로 연결</span>
+            <svg viewBox="0 0 360 150" aria-hidden="true"><path d="M62 111 89 54h83l27 57Z" fill="rgba(122,162,247,.1)" stroke="#7aa2f7" stroke-width="3"/><path d="M78 82h105M92 54l-13 57m43-57-5 57m31-57 13 57" stroke="#7aa2f7" stroke-width="2"/><path data-motion="trace" style="--motion-delay:320ms" pathLength="1" d="M214 112c0-45 24-79 55-79s55 34 55 79" fill="none" stroke="#73daca" stroke-width="4" stroke-linecap="round"/><circle data-motion="pop" style="--motion-delay:780ms" cx="269" cy="33" r="10" fill="#ffc777"/></svg>
           </article>
         </div>
       </div>
-      <footer class="deck-footer"><span>CLEAR LIMITS · RESPONSIBLE EXPANSION</span><span class="slide-number" data-current="10" data-total="11"></span></footer>
+      <footer class="deck-footer"><span>MORE DATA · LIVE WEATHER · WIDER COVERAGE</span><span class="slide-number" data-current="10" data-total="11"></span></footer>
       <aside class="notes">
-        <p>현재 한계도 솔직히 말씀드리겠습니다. 첫째, 학습 데이터가 안정적으로 연결된 일부 지역을 중심으로 만들었기 때문에 아직 전국 어디서나 같은 품질로 예측하는 모델은 아닙니다. 광주 자료는 발전량 단위가 명시되지 않았고, 전력거래소 자료는 발전량이 아니라 거래량이라는 정의 차이도 있습니다.</p>
-        <p>둘째, 사용자의 미입력과 관계없이 데모가 직접 받지 않는 <strong>snowfall, wind_direction, extra_solar_radiation</strong> 같은 일부 학습 피처가 있습니다. 파이프라인은 이 값을 중앙값으로 대치하고, 결과 화면에서 경고 표시로 알려 줍니다.</p>
-        <p>확장 방법은 분명합니다. 다른 지역의 발전량, 설비, 기상 이력을 같은 구조로 추가하고 품질을 확인한 뒤 모델을 다시 학습하면 지원 범위를 단계적으로 넓힐 수 있습니다.</p>
-        <p>실시간 기상 예보와 운영 중인 발전소 데이터를 연결하는 것도 다음 과제입니다. 무조건 전국 모델이라고 말하기보다, 데이터가 검증된 지역부터 책임 있게 확장하는 것이 맞다고 생각했습니다.</p>
+        <p>이번 프로젝트는 현재 결과에서 끝나는 프로그램이 아니라, 데이터를 더할수록 계속 성장할 수 있는 구조로 만들었습니다. 먼저 새로운 지역의 발전량과 기상 이력을 같은 형식으로 추가하면 재학습을 통해 지원 지역을 넓힐 수 있습니다.</p>
+        <p>두 번째는 실시간 기상 예보 연결입니다. 지금 만든 입력 구조에 기상 예보 API를 연결하면 사용자가 모든 값을 직접 입력하지 않아도 미래 날씨를 가져와 하루 발전량을 자동으로 계산할 수 있습니다.</p>
+        <p>세 번째는 발전소 맞춤 예측입니다. 지역 대표값을 넘어 발전소의 실제 위치, 설비용량, 패널 조건을 연결하면 현장마다 더 세밀한 결과를 제공할 수 있습니다.</p>
+        <p>즉 지역 데이터 확대, 실시간 날씨 연결, 발전소 맞춤화라는 세 단계로 발전시키면 SolarCast AI를 전국 단위의 실용적인 예측 서비스로 확장할 수 있습니다.</p>
       </aside>
     </section>
 
     <section class="slide" data-title="마무리">
       <div class="slide-inner">
-        <div class="closing">
+        <div class="closing with-team">
           <div>
             <div class="closing-mark" aria-hidden="true">
               <svg viewBox="0 0 320 90" fill="none">
@@ -1402,17 +1453,31 @@
               </svg>
             </div>
             <p class="kicker">11 · ONE LAST MESSAGE</p>
-            <h2>공공 데이터를<br><span class="cover-title-mark">검증 가능한 예측 경험</span>으로 연결했습니다</h2>
-            <p class="lede" style="margin-inline:auto">데이터를 정리하고, 이용률을 예측하고, 누구나 확인할 수 있는 화면까지 완성했습니다.</p>
-            <div class="thanks" data-motion="fade-rise" style="--motion-delay:1180ms">감사합니다 · Q&amp;A</div>
+            <h2>SolarCast AI를 만든 <span class="cover-title-mark">세 사람</span></h2>
+            <p class="lede" style="margin-inline:auto">데이터 수집부터 모델 학습, 발표까지 역할을 나누어 하나의 결과로 완성했습니다.</p>
+            <div class="closing-team-grid" aria-label="SolarCast AI 팀원">
+              <article class="closing-member" data-motion="fade-rise" style="--motion-delay:520ms;--member-color:var(--sun);--member-accent:rgba(255,158,100,.8)">
+                <img class="closing-portrait portrait-jang" data-portrait-source="portrait-jang" alt="장원준 프로필 사진">
+                <div class="closing-member-copy"><div class="closing-member-head"><span class="closing-member-role">팀장</span><strong class="closing-member-name">장원준</strong></div><p class="closing-member-duty">데이터 전처리 · 발표자료 제작</p></div>
+              </article>
+              <article class="closing-member" data-motion="fade-rise" style="--motion-delay:680ms;--member-color:var(--energy);--member-accent:rgba(115,218,202,.8)">
+                <img class="closing-portrait portrait-lee" data-portrait-source="portrait-lee" alt="이주한 프로필 사진">
+                <div class="closing-member-copy"><div class="closing-member-head"><span class="closing-member-role">팀원</span><strong class="closing-member-name">이주한</strong></div><p class="closing-member-duty">데이터 수집 · 대본 작성 · 발표</p></div>
+              </article>
+              <article class="closing-member" data-motion="fade-rise" style="--motion-delay:840ms;--member-color:var(--accent);--member-accent:rgba(122,162,247,.8)">
+                <img class="closing-portrait portrait-kim" data-portrait-source="portrait-kim" alt="김동혁 프로필 사진">
+                <div class="closing-member-copy"><div class="closing-member-head"><span class="closing-member-role">팀원</span><strong class="closing-member-name">김동혁</strong></div><p class="closing-member-duty">데이터 전처리 · 모델 학습 · 발표자료 제작</p></div>
+              </article>
+            </div>
+            <div class="thanks" data-motion="fade-rise" style="--motion-delay:1080ms">감사합니다 · Q&amp;A</div>
           </div>
         </div>
       </div>
       <footer class="deck-footer"><span>SOLARCAST AI · END</span><span class="slide-number" data-current="11" data-total="11"></span></footer>
       <aside class="notes">
         <p>정리하면, 저희는 다섯 개 공공 데이터를 정리하고, 발전량 대신 이용률을 먼저 예측한 뒤, 설비용량을 곱해 최종 결과를 만들었습니다.</p>
-        <p>그 과정에서 모델 정확도만큼 데이터 기준을 맞추는 일, 시간 순서를 지켜 검증하는 일, 사용자가 이해할 수 있는 화면으로 설명하는 일이 중요하다는 것을 배웠습니다.</p>
-        <p>아직 지역과 입력 데이터에 한계가 있지만, 그 범위를 분명히 밝히고 데이터를 추가하면 더 넓은 지역으로 발전시킬 수 있습니다. 기술을 현실 문제와 연결해 본 경험이 가장 큰 결과였습니다.</p>
+        <p>이 프로젝트는 세 명이 역할을 나누어 진행했습니다. 팀장 장원준은 데이터 전처리와 발표자료 제작, 저는 데이터 수집과 대본 작성, 발표를 맡았고, 김동혁은 데이터 전처리와 모델 학습, 발표자료 제작을 맡았습니다.</p>
+        <p>각자 맡은 부분은 달랐지만 데이터를 실제로 작동하는 예측 프로그램과 발표 화면으로 연결한다는 하나의 목표로 완성했습니다. 기술을 현실 문제와 연결해 본 경험이 저희 팀의 가장 큰 결과였습니다.</p>
         <p>이상으로 SolarCast AI 발표를 마치겠습니다. 긴 발표 들어주셔서 정말 감사합니다. 질문 편하게 부탁드립니다.</p>
       </aside>
     </section>
@@ -1436,6 +1501,12 @@
         var deck = document.querySelector(".deck");
         var slides = Array.prototype.slice.call(document.querySelectorAll(".slide"));
         if (!deck || !slides.length) return;
+
+        Array.prototype.forEach.call(document.querySelectorAll("[data-portrait-source]"), function (image) {
+          var sourceClass = image.getAttribute("data-portrait-source");
+          var source = document.querySelector(".team-portrait." + sourceClass);
+          if (source) image.src = source.src;
+        });
 
         var total = slides.length;
         var previewMatch = /[?&]preview=(\d+)/.exec(location.search || "");

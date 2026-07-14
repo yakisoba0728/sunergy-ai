@@ -114,8 +114,8 @@ def test_copy_is_an_eight_minute_eleven_slide_deck_with_real_technical_content()
         "LightGBM(라이트지비엠)",
         "solar_elevation",
         "extraterrestrial_radiation",
-        "69.6%",
-        "61.21MWh(메가와트시)",
+        "R² 0.9518",
+        "14.05MWh(메가와트시)",
     )
     assert all(fact in html for fact in required_facts)
 
@@ -139,7 +139,7 @@ def test_copy_has_exact_per_slide_structure_and_technical_deep_dive():
         "예측 결과",
         "기술 심화",
         "성능 비교",
-        "한계와 확장",
+        "확장 방향",
         "마무리",
     ]
     assert all(slide["notes"] == 1 for slide in parser.slides)
