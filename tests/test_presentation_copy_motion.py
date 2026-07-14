@@ -152,27 +152,30 @@ def test_copy_has_exact_per_slide_structure_and_technical_deep_dive():
     assert all(term in html for term in ("결정나무", "오차를 보정", "LightGBM", "1,500개"))
 
 
-def test_copy_describes_real_preprocessing_imputation_and_full_day_curve():
+def test_copy_describes_real_preprocessing_and_full_day_curve():
     html = PRESENTATION.read_text(encoding="utf-8")
 
     assert "단위를 정리" not in html
     assert "단위와 이름을 맞춘" not in html
     assert "사용자가 비워 둔 기상 입력" not in html
     assert "사용자가 일부 기상값을 비워 두면" not in html
-    assert all(
-        term in html
-        for term in (
-            "시간·지역·열 이름",
-            "snowfall",
-            "wind_direction",
-            "extra_solar_radiation",
-            "중앙값 대치",
-            "경고 표시",
-        )
-    )
+    assert all(term in html for term in ("시간·지역·열 이름", "지역명을 정규화", "중복값을 집계"))
 
     assert 'data-chart="24-hour-forecast"' in html
     assert all(f'>{hour}</text>' in html for hour in ("00", "06", "12", "18", "24"))
+
+
+def test_expansion_slide_is_positive_and_final_slide_reintroduces_the_team():
+    html = PRESENTATION.read_text(encoding="utf-8")
+    expansion = re.search(r'<section class="slide" data-title="확장 방향">(.*?)</section>', html, re.S)
+    closing = re.search(r'<section class="slide" data-title="마무리">(.*?)</section>', html, re.S)
+
+    assert expansion and closing
+    assert all(term not in expansion.group(1) for term in ("LIMIT", "한계", "제한", "고정 보장"))
+    assert all(term in expansion.group(1) for term in ("지역 데이터 확대", "실시간 기상 연결", "발전소 맞춤 예측"))
+    assert closing.group(1).count('class="closing-member"') == 3
+    assert all(name in closing.group(1) for name in ("장원준", "이주한", "김동혁"))
+    assert all(source in closing.group(1) for source in ("portrait-jang", "portrait-lee", "portrait-kim"))
 
 
 def test_cover_introduces_all_three_team_members_with_embedded_portraits():
@@ -244,9 +247,9 @@ def test_cover_introduces_all_three_team_members_with_embedded_portraits():
     assert ".portrait-kim { object-position: 50% 38%; }" in html
     assert ".cover-solar-decoration" in html
 
-    assert "날씨로 미리 보는" in cover
+    assert "날짜와 날씨로 읽는" in cover
     assert "태양광 발전량" in cover
-    assert "기상 데이터를 실제로 작동하는 발전량 예측 프로그램으로 연결했습니다." in cover
+    assert "날짜·시간과 기상 데이터를 실제로 작동하는 발전량 예측 프로그램으로 연결했습니다." in cover
     assert "팀장 장원준" in cover
     assert "팀원 이주한과 김동혁" in cover
     assert "발표는 제가, 이주한이 맡았습니다" in cover

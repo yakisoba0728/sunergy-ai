@@ -1,3 +1,5 @@
+"""저장된 모델 번들을 검증하고 입력 행을 시간당 발전량 예측으로 변환한다."""
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -40,6 +42,7 @@ _RANGE_CHECKS: tuple[tuple[str, float, float | None, str], ...] = (
 
 
 def _trained_regions(bundle: dict) -> set[str] | None:
+    """학습된 one-hot encoder에서 지역 범주를 찾고, 구조가 다르면 검사를 생략한다."""
     model = bundle.get("model")
     named_steps = getattr(model, "named_steps", None)
     if not named_steps or "preprocess" not in named_steps:
@@ -55,6 +58,7 @@ def _trained_regions(bundle: dict) -> set[str] | None:
 
 
 def validate_rows(bundle: dict, rows: pd.DataFrame) -> list[str]:
+    """예측은 계속 허용하되 정확도를 낮출 수 있는 입력 문제를 한국어로 알린다."""
     warnings: list[str] = []
     for column, lower, upper, label in _RANGE_CHECKS:
         if column not in rows.columns:
@@ -86,24 +90,29 @@ def validate_rows(bundle: dict, rows: pd.DataFrame) -> list[str]:
 
 
 def load_model_bundle(path: Path) -> dict:
+    """joblib로 저장한 모델과 피처·타깃 메타데이터 묶음을 읽는다."""
     return joblib.load(Path(path))
 
 
 def _needs_feature_build(features: list[str], frame: pd.DataFrame) -> bool:
+    """시간 식별 열이 있고 모델이 파생 피처를 요구하는지 확인한다."""
     return _TIME_IDENTITY_COLUMNS.issubset(frame.columns) and any(
         feature in _ENGINEERED_FEATURE_COLUMNS for feature in features
     )
 
 
 def _prepare_feature_frame(features: list[str], rows: pd.DataFrame) -> pd.DataFrame:
+    """필요한 파생 피처와 누락 열을 채워 모델 입력 순서를 맞춘다."""
     frame = rows.copy()
     if _needs_feature_build(features, frame):
+        # build_features가 시간순으로 정렬하므로 임시 번호를 붙여 호출자 행 순서를 복원한다.
         frame[_ROW_ORDER_COLUMN] = np.arange(len(frame))
         if "generation_mwh" not in frame.columns:
             frame["generation_mwh"] = 0.0
         frame = build_features(frame)
         frame = frame.sort_values(_ROW_ORDER_COLUMN, kind="mergesort").reset_index(drop=True)
         frame = frame.drop(columns=[_ROW_ORDER_COLUMN])
+    # 학습 당시 있었지만 수동 입력에 없는 기상 열은 NaN으로 두어 imputer가 처리하게 한다.
     for feature in features:
         if feature not in frame.columns:
             frame[feature] = np.nan
@@ -111,6 +120,7 @@ def _prepare_feature_frame(features: list[str], rows: pd.DataFrame) -> pd.DataFr
 
 
 def _safe_capacity(frame: pd.DataFrame, *, require_positive: bool = False) -> pd.Series:
+    """이용률을 발전량으로 바꿀 수 있도록 설비용량 열과 양수 조건을 검증한다."""
     if "capacity_mw" not in frame.columns:
         raise ValueError("capacity_mw is required to convert utilization predictions into generation.")
     capacity = frame["capacity_mw"].astype(float)
@@ -122,6 +132,11 @@ def _safe_capacity(frame: pd.DataFrame, *, require_positive: bool = False) -> pd
 
 
 def predict_generation(bundle: dict, rows: pd.DataFrame) -> pd.DataFrame:
+    """번들 타깃에 맞춰 모델 출력을 시간당 발전량과 이용률로 정규화한다.
+
+    이용률 모델은 예측값을 물리적으로 허용한 0~1.2 범위로 제한한 뒤 설비용량을
+    곱한다. 직접 발전량 모델은 음수만 0으로 제한하고 용량이 있으면 이용률도 계산한다.
+    """
     features = bundle["features"]
     target = bundle["target"]
     model = bundle["model"]
@@ -134,6 +149,7 @@ def predict_generation(bundle: dict, rows: pd.DataFrame) -> pd.DataFrame:
 
     if target == "utilization":
         capacity = _safe_capacity(result, require_positive=True)
+        # 순간 과발전을 조금 허용하되 비현실적인 외삽은 막는다.
         utilization = np.clip(predictions, 0, 1.2)
         result["predicted_utilization"] = utilization
         result["predicted_generation_mwh"] = utilization * capacity

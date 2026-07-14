@@ -493,6 +493,7 @@
   <div class="overview" aria-label="슬라이드 전체 보기"></div>
 
   <script>
+  // 이 런타임은 일반 발표, overview 미리보기, 별도 발표자 창을 한 HTML에서 제공한다.
   (function(){
     "use strict";
     function ready(fn){if(document.readyState!=="loading")fn();else document.addEventListener("DOMContentLoaded",fn)}
@@ -506,20 +507,24 @@
 
       function noteHTML(i){var n=slides[i].querySelector("aside.notes");return n?n.innerHTML:""}
       function restartMotion(slide){
+        // animation 속성을 잠시 제거하고 reflow해 이전에 본 슬라이드도 처음부터 다시 재생한다.
         slide.querySelectorAll("[data-reveal],[data-motion]").forEach(function(node){node.style.animation="none";void node.offsetWidth;node.style.animation=""});
         var metric=slide.querySelector('[data-motion="count-metric"]');
         if(!metric)return;
+        // 모션 감소 접근성 설정에서는 카운터를 움직이지 않고 최종 수치만 표시한다.
         if(window.matchMedia("(prefers-reduced-motion: reduce)").matches){metric.textContent="2.66%";return}
         var start=performance.now();
         function tick(now){var p=Math.min(1,(now-start)/850);metric.textContent=(2.66*(1-Math.pow(1-p,3))).toFixed(2)+"%";if(p<1)requestAnimationFrame(tick)}
         requestAnimationFrame(tick);
       }
       function presenterMeta(){return slides.map(function(s,i){return{title:s.getAttribute("data-title")||("Slide "+(i+1)),notes:noteHTML(i)}})}
+      // presenter 모드는 현재 문서를 대본·타이머·현재/다음 미리보기 화면으로 교체한다.
       if(presenter){
         var pi=Math.max(0,Math.min(total-1,parseInt(presenter[1],10)-1));
         document.open();document.write(buildPresenter(baseUrl,presenterMeta(),pi,channelName));document.close();return;
       }
       function showPreview(i){slides.forEach(function(s,j){var a=j===i;s.classList.toggle("is-active",a);s.style.display=a?"flex":"none"});if(slides[i])restartMotion(slides[i])}
+      // overview와 발표자 창의 iframe은 postMessage로 표시할 슬라이드만 전달받는다.
       if(previewIdx>=0&&previewIdx<total){
         document.documentElement.setAttribute("data-preview","1");document.body.setAttribute("data-preview","1");showPreview(previewIdx);
         window.addEventListener("message",function(e){if(e.data&&e.data.type==="preview-goto"){var n=parseInt(e.data.idx,10);if(n>=0&&n<total)showPreview(n)}});
@@ -529,6 +534,7 @@
       var index=0,bar=document.querySelector(".progress-bar span"),notes=document.querySelector(".notes-overlay"),overview=document.querySelector(".overview"),presenterWin=null;
       function go(n,remote){
         n=Math.max(0,Math.min(total-1,n));slides.forEach(function(s,i){s.classList.toggle("is-active",i===n)});index=n;bar.style.width=((n+1)/total*100)+"%";notes.innerHTML=noteHTML(n);
+        // 원격 이동은 다시 방송하지 않아 두 창 사이에서 같은 이벤트가 되풀이되지 않게 한다.
         var hash="#/"+(n+1);if(location.hash!==hash)history.replaceState(null,"",hash);restartMotion(slides[n]);if(!remote&&channel)channel.postMessage({type:"go",idx:n});
       }
       if(channel)channel.onmessage=function(e){if(e.data&&e.data.type==="go"&&typeof e.data.idx==="number")go(e.data.idx,true)};
@@ -537,6 +543,7 @@
       function scaleFrames(){overview.querySelectorAll(".overview-card").forEach(function(c){var f=c.querySelector("iframe");if(f)f.style.transform="scale("+Math.min(c.clientWidth/1920,c.clientHeight/1080)+")"})}
       function buildOverview(){
         if(overview.children.length)return;
+        // 카드마다 preview 모드 iframe을 사용해 실제 슬라이드 CSS와 레이아웃을 그대로 축소한다.
         slides.forEach(function(s,i){var b=document.createElement("button"),f=document.createElement("iframe"),l=document.createElement("span");b.className="overview-card";b.type="button";f.src=baseUrl+"?preview="+(i+1);f.title="슬라이드 "+(i+1)+" 미리보기";f.tabIndex=-1;l.className="overview-label";l.textContent=(i+1)+". "+(s.getAttribute("data-title")||"Slide");b.appendChild(f);b.appendChild(l);b.onclick=function(){go(i);toggleOverview(false)};f.onload=scaleFrames;overview.appendChild(b)})
       }
       function toggleOverview(force){buildOverview();var open=typeof force==="boolean"?force:!overview.classList.contains("open");overview.classList.toggle("open",open);if(open)requestAnimationFrame(scaleFrames)}
@@ -553,6 +560,7 @@
       window.addEventListener("hashchange",fromHash);window.addEventListener("resize",scaleFrames);fromHash();go(index,true);
 
       function buildPresenter(url,meta,start,channelId){
+        // 팝업이 외부 자산 없이 실행되도록 발표자 화면 전체를 HTML 문자열로 조립한다.
         var metaJSON=JSON.stringify(meta).replace(/</g,"\\u003c"),urlJSON=JSON.stringify(url),channelJSON=JSON.stringify(channelId);
         return "<!doctype html><html lang='ko'><head><meta charset='utf-8'><title>SolarCast AI 발표자 화면</title><style>"+
         "*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#181d26;color:#181d26;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','Apple SD Gothic Neo',sans-serif}"+

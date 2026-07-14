@@ -1,3 +1,5 @@
+"""시간·태양 기하·과거 발전량 피처를 만들고 시계열 데이터셋을 분할한다."""
+
 from __future__ import annotations
 
 import numpy as np
@@ -25,17 +27,24 @@ REGION_COORDINATES = {
 }
 DEFAULT_COORDINATES = (36.5, 127.8)
 
+# 한국 표준시의 기준 자오선과 태양상수. 지역 경도에 따른 태양시 보정에 사용한다.
 _KST_MERIDIAN_DEG = 135.0
 _SOLAR_CONSTANT_WM2 = 1367.0
 
 
 def _day_angle(when: pd.Series) -> tuple[pd.Series, np.ndarray]:
+    """입력 시각과 Spencer 태양 위치 근사식의 연중 각도(라디안)를 반환한다."""
     dt = pd.to_datetime(pd.Series(when), errors="coerce")
     dayofyear = dt.dt.dayofyear.astype("float64").to_numpy()
     return dt, 2 * np.pi * (dayofyear - 1) / 365.0
 
 
 def solar_elevation_deg(latitude, longitude, when) -> pd.Series:
+    """위도·경도·한국 표준시를 이용해 각 행의 태양고도각을 계산한다.
+
+    음수는 태양이 지평선 아래에 있는 야간을 뜻한다. 균시차와 경도 보정을
+    포함하므로 같은 시각이라도 지역에 따라 태양 위치가 달라진다.
+    """
     dt, gamma = _day_angle(when)
     lat = np.radians(np.asarray(latitude, dtype=float))
     lon = np.asarray(longitude, dtype=float)
@@ -64,6 +73,7 @@ def solar_elevation_deg(latitude, longitude, when) -> pd.Series:
 
 
 def extraterrestrial_radiation(when, elevation_deg) -> pd.Series:
+    """대기 감쇠 전 수평면 일사량(W/m²)을 계산하며 야간은 0으로 제한한다."""
     dt, _ = _day_angle(when)
     dayofyear = dt.dt.dayofyear.astype("float64").to_numpy()
     eccentricity = 1 + 0.033 * np.cos(2 * np.pi * dayofyear / 365.0)
@@ -82,11 +92,14 @@ _ORDER_COLUMNS = ("datetime", "source", "region")
 
 
 def _ordered_columns(df: pd.DataFrame) -> list[str]:
+    """현재 프레임에 실제로 존재하는 안정 정렬 키만 반환한다."""
     return [column for column in _ORDER_COLUMNS if column in df.columns]
 
 
 def build_features(df: pd.DataFrame) -> pd.DataFrame:
+    """표준 모델 프레임에 달력·주기·태양·과거 발전량 피처를 추가한다."""
     result = df.copy()
+    # mergesort를 쓰면 같은 시각의 source/region 순서가 재현 가능하게 유지된다.
     result = result.sort_values(_ordered_columns(result), kind="mergesort").reset_index(drop=True)
     dt = pd.to_datetime(result["datetime"], errors="coerce")
     result["year"] = dt.dt.year
@@ -98,6 +111,7 @@ def build_features(df: pd.DataFrame) -> pd.DataFrame:
     result["dayofyear"] = dt.dt.dayofyear
     result["season"] = ((result["month"] % 12) // 3 + 1).astype("Int64")
     result["is_daylight"] = result["hour"].between(6, 20).astype(int)
+    # 23시와 0시, 연말과 연초가 수치상 멀어지지 않도록 주기를 sin/cos로 펼친다.
     result["sin_hour"] = np.sin(2 * np.pi * result["hour"] / 24)
     result["cos_hour"] = np.cos(2 * np.pi * result["hour"] / 24)
     result["sin_dayofyear"] = np.sin(2 * np.pi * result["dayofyear"] / 366)
@@ -108,12 +122,18 @@ def build_features(df: pd.DataFrame) -> pd.DataFrame:
     result["solar_elevation"] = solar_elevation_deg(lat.to_numpy(), lon.to_numpy(), dt)
     result["extraterrestrial_radiation"] = extraterrestrial_radiation(dt, result["solar_elevation"])
     group = result.groupby(["source", "region"], dropna=False)["generation_mwh"]
+    # shift를 먼저 적용해 현재 행의 정답이 자기 피처에 들어가는 타깃 누수를 막는다.
     result["lag_1_generation_mwh"] = group.shift(1)
     result["rolling_24_generation_mwh"] = group.transform(lambda series: series.shift(1).rolling(window=24, min_periods=1).mean())
     return result
 
 
 def time_split(df: pd.DataFrame, train_size: float = 0.7, val_size: float = 0.15):
+    """동일 시각의 모든 지역을 한 묶음으로 유지하며 train/val/test를 나눈다.
+
+    행 수가 아니라 고유 datetime 수를 기준으로 경계를 정해 같은 시각의 지역별
+    관측치가 서로 다른 분할에 섞이는 시계열 누수를 방지한다.
+    """
     ordered = df.sort_values(_ordered_columns(df), kind="mergesort").reset_index(drop=True)
     if ordered.empty:
         return ordered.copy(), ordered.copy(), ordered.copy()
@@ -134,6 +154,7 @@ def time_split(df: pd.DataFrame, train_size: float = 0.7, val_size: float = 0.15
 
 
 def feature_columns(df: pd.DataFrame, target: str) -> list[str]:
+    """식별자와 타깃을 제외해 모델 입력 후보 열을 반환한다."""
     excluded = set(EXCLUDED_FEATURE_COLUMNS)
     excluded.add(target)
     return [column for column in df.columns if column not in excluded]
