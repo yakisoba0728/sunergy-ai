@@ -14,19 +14,39 @@ class MotionDeckParser(HTMLParser):
     def __init__(self):
         super().__init__()
         self.in_slide = False
-        self.slide_svg_counts = []
+        self.slides = []
+        self.current_slide = None
 
     def handle_starttag(self, tag, attrs):
-        classes = set(dict(attrs).get("class", "").split())
+        attributes = dict(attrs)
+        classes = set(attributes.get("class", "").split())
         if tag == "section" and "slide" in classes:
             self.in_slide = True
-            self.slide_svg_counts.append(0)
-        elif self.in_slide and tag == "svg":
-            self.slide_svg_counts[-1] += 1
+            self.current_slide = {
+                "title": attributes.get("data-title"),
+                "data_slide": attributes.get("data-slide"),
+                "notes": 0,
+                "svgs": 0,
+                "current": None,
+                "total": None,
+                "tech_stages": 0,
+            }
+            self.slides.append(self.current_slide)
+        elif self.in_slide:
+            if tag == "svg":
+                self.current_slide["svgs"] += 1
+            elif tag == "aside" and "notes" in classes:
+                self.current_slide["notes"] += 1
+            elif tag == "span" and "slide-number" in classes:
+                self.current_slide["current"] = attributes.get("data-current")
+                self.current_slide["total"] = attributes.get("data-total")
+            elif tag == "article" and "tech-stage" in classes:
+                self.current_slide["tech_stages"] += 1
 
     def handle_endtag(self, tag):
         if tag == "section" and self.in_slide:
             self.in_slide = False
+            self.current_slide = None
 
 
 def test_every_slide_has_svg_and_replayable_motion_hooks():
@@ -34,8 +54,8 @@ def test_every_slide_has_svg_and_replayable_motion_hooks():
     parser = MotionDeckParser()
     parser.feed(html)
 
-    assert len(parser.slide_svg_counts) == 10
-    assert all(count >= 1 for count in parser.slide_svg_counts)
+    assert len(parser.slides) == 10
+    assert all(slide["svgs"] >= 1 for slide in parser.slides)
     assert 'data-count-to="68"' in html
     assert 'data-count-to="2.66"' in html
     assert 'data-motion="trace"' in html
@@ -100,3 +120,50 @@ def test_copy_is_an_eight_minute_ten_slide_deck_with_real_technical_content():
     notes = " ".join(re.findall(r'<aside class="notes">(.*?)</aside>', html, re.S))
     note_words = re.findall(r'[가-힣A-Za-z0-9²%.±]+', re.sub(r'<[^>]+>', ' ', notes))
     assert 650 <= len(note_words) <= 950
+
+
+def test_copy_has_exact_per_slide_structure_and_technical_deep_dive():
+    parser = MotionDeckParser()
+    parser.feed(PRESENTATION.read_text(encoding="utf-8"))
+
+    assert [slide["title"] for slide in parser.slides] == [
+        "소개",
+        "주제 선정",
+        "공공 데이터",
+        "핵심 아이디어",
+        "입력 조건",
+        "예측 결과",
+        "기술 심화",
+        "성능 비교",
+        "한계와 확장",
+        "마무리",
+    ]
+    assert all(slide["notes"] == 1 for slide in parser.slides)
+    assert all(slide["svgs"] >= 1 for slide in parser.slides)
+    assert [slide["current"] for slide in parser.slides] == [str(i) for i in range(1, 11)]
+    assert all(slide["total"] == "10" for slide in parser.slides)
+    assert parser.slides[6]["data_slide"] == "tech-deep-dive"
+    assert parser.slides[6]["tech_stages"] == 4
+
+
+def test_copy_describes_real_preprocessing_imputation_and_full_day_curve():
+    html = PRESENTATION.read_text(encoding="utf-8")
+
+    assert "단위를 정리" not in html
+    assert "단위와 이름을 맞춘" not in html
+    assert "사용자가 비워 둔 기상 입력" not in html
+    assert "사용자가 일부 기상값을 비워 두면" not in html
+    assert all(
+        term in html
+        for term in (
+            "시간·지역·열 이름",
+            "snowfall",
+            "wind_direction",
+            "extra_solar_radiation",
+            "중앙값 대치",
+            "경고 표시",
+        )
+    )
+
+    assert 'data-chart="24-hour-forecast"' in html
+    assert all(f'>{hour}</text>' in html for hour in ("00", "06", "12", "18", "24"))

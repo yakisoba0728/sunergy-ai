@@ -858,14 +858,14 @@
               <g data-motion="pop" style="--motion-delay:760ms"><rect x="298" y="143" width="104" height="104" rx="24" fill="#292e42" stroke="#bb9af7" stroke-width="3"/><text class="stream-label" x="350" y="190">정제</text><text class="stream-label" x="350" y="215">결합</text></g>
               <g data-motion="pop" style="--motion-delay:1080ms"><rect x="526" y="143" width="110" height="104" rx="24" fill="#292e42" stroke="#73daca" stroke-width="3"/><text class="stream-label" x="581" y="190">학습</text><text class="stream-label" x="581" y="215">테이블</text></g>
             </svg>
-            <p>시간·지역 기준을 맞추고 결측, 중복, 단위를 정리해 한 행씩 학습 가능한 형태로 만들었습니다.</p>
+            <p>시간·지역·열 이름을 맞추고 결측·중복을 정리해 한 행씩 학습 가능한 형태로 만들었습니다.</p>
           </article>
         </div>
       </div>
       <footer class="deck-footer"><span>5 SOURCES → ONE TRAINING TABLE</span><span class="slide-number" data-current="3" data-total="10"></span></footer>
       <aside class="notes">
         <p>예측의 출발점은 한 파일이 아니라 <strong>5개 공공 데이터 원천</strong>이었습니다. 동서발전의 전국·제주 자료 세 종, 광주 훈련자료, 전력거래소의 지역별 자료를 시간과 지역 기준에 맞춰 합쳤습니다.</p>
-        <p>처음 결합한 감독학습 데이터는 1,026,239행이었고, 이용률을 안정적으로 계산해 학습에 사용한 데이터는 845,235행이었습니다. 큰 숫자보다 중요한 점은 서로 다른 데이터의 단위와 이름을 맞춘 과정입니다.</p>
+        <p>처음 결합한 감독학습 데이터는 1,026,239행이었고, 이용률을 안정적으로 계산해 학습에 사용한 데이터는 845,235행이었습니다. 큰 숫자보다 중요한 점은 서로 다른 데이터의 시간·지역·열 이름을 맞추고 결측과 중복을 정리한 과정입니다.</p>
         <p><strong>pandas(판다스)와 NumPy(넘파이)</strong>로 지역명을 정규화하고, 같은 시각의 중복값을 집계하고, 비어 있는 값을 점검했습니다. 이렇게 정리한 뒤에야 모델이 날씨와 발전의 관계를 배울 수 있었습니다.</p>
         <p>이제 발전소 크기가 서로 다른 문제를 어떻게 풀었는지, 프로젝트의 핵심 아이디어를 설명드리겠습니다.</p>
       </aside>
@@ -932,7 +932,7 @@
             <article class="card input-card"><span class="step-no">01 · REGION</span><h3>지역</h3><p>학습 데이터가 준비된 발전 지역을 선택합니다.</p></article>
             <article class="card input-card"><span class="step-no">02 · TIME</span><h3>날짜·시간</h3><p>시간대와 계절에 따른 태양의 변화를 반영합니다.</p></article>
             <article class="card input-card"><span class="step-no">03 · CAPACITY</span><h3>설비용량</h3><p>예측 이용률을 실제 발전량으로 환산합니다.</p></article>
-            <article class="card input-card"><span class="step-no">04 · WEATHER</span><h3>기상</h3><p>기온, 습도, 풍속, 일사 조건을 함께 입력합니다.</p></article>
+            <article class="card input-card"><span class="step-no">04 · WEATHER</span><h3>기상</h3><p>데모가 받지 않는 snowfall 등 일부 학습 피처는 중앙값 대치하고 경고합니다.</p></article>
           </div>
         </div>
       </div>
@@ -940,7 +940,7 @@
       <aside class="notes">
         <p>프로그램을 사용하는 흐름은 단순하게 만들었습니다. 사용자는 먼저 <strong>지역, 날짜와 시간, 설비용량, 기상 조건</strong> 네 가지를 입력합니다.</p>
         <p>지역과 시간은 계절별 태양의 위치를 정하는 기준이 됩니다. 설비용량은 앞에서 예측한 이용률을 실제 발전량으로 바꾸는 데 사용합니다. 기상에는 기온, 습도, 풍속, 일사와 같은 값이 들어갑니다.</p>
-        <p>모든 값을 직접 채우기 어렵다면 일부 항목은 학습 데이터의 중앙값으로 보완합니다. 다만 이것은 편의를 위한 대치이므로, 실제 관측값을 넣을 때보다 불확실성이 커질 수 있다는 점을 화면에도 안내했습니다.</p>
+        <p>여기서 중앙값 대치는 사용자가 값을 빼먹어서 생기는 것이 아닙니다. 데모 화면이 직접 받지 않는 <strong>snowfall, wind_direction, extra_solar_radiation</strong> 같은 일부 학습 피처를 파이프라인이 중앙값으로 채우고, 숨기지 않도록 경고를 표시합니다.</p>
         <p>예측 버튼을 누르면 모델이 같은 조건에서 학습한 패턴을 찾습니다. 다음 화면에서는 한 숫자에 그치지 않고 하루 전체 흐름을 보여드립니다.</p>
       </aside>
     </section>
@@ -952,14 +952,14 @@
         <div class="forecast-layout">
           <article class="card forecast-chart" style="--card-glow:rgba(115,218,202,.15)">
             <h3>시간별 예상 발전량</h3>
-            <svg viewBox="0 0 760 360" role="img" aria-label="아침부터 증가해 정오 무렵 최고점에 도달하고 저녁에 감소하는 태양광 발전 곡선">
+            <svg data-chart="24-hour-forecast" viewBox="0 0 760 360" role="img" aria-label="00시부터 24시까지 야간 0 구간을 포함하는 태양광 발전 곡선">
               <defs><linearGradient id="forecast-area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#73daca" stop-opacity=".5"/><stop offset="1" stop-color="#73daca" stop-opacity="0"/></linearGradient></defs>
               <path class="forecast-axis" d="M58 298H730M58 224H730M58 150H730M58 76H730M58 42V298"/>
-              <text class="forecast-label" x="48" y="320">06</text><text class="forecast-label" x="260" y="320">10</text><text class="forecast-label" x="476" y="320">14</text><text class="forecast-label" x="692" y="320">18시</text>
-              <path class="chart-area-fill" d="M58 294 C120 293 147 277 190 236 C245 183 283 96 374 72 C455 51 510 111 558 178 C610 250 651 291 730 294 L730 298 L58 298Z" fill="url(#forecast-area)"/>
-              <path data-motion="trace" style="--motion-duration:1250ms;--motion-delay:120ms" pathLength="1" d="M58 294 C120 293 147 277 190 236 C245 183 283 96 374 72 C455 51 510 111 558 178 C610 250 651 291 730 294" fill="none" stroke="#73daca" stroke-width="7" stroke-linecap="round"/>
-              <circle data-motion="pop" style="--motion-delay:1180ms" cx="374" cy="72" r="9" fill="#ff9e64"/>
-              <circle class="energy-traveler" data-motion="traveler" style="--motion-delay:180ms" r="6" fill="#ffc777"><animateMotion begin="indefinite" data-begin-delay="180" dur="1.3s" fill="freeze" path="M58 294 C120 293 147 277 190 236 C245 183 283 96 374 72 C455 51 510 111 558 178 C610 250 651 291 730 294"/></circle>
+              <text class="forecast-label" x="48" y="320">00</text><text class="forecast-label" x="208" y="320">06</text><text class="forecast-label" x="376" y="320">12</text><text class="forecast-label" x="544" y="320">18</text><text class="forecast-label" x="714" y="320">24</text>
+              <path class="chart-area-fill" d="M58 294 L190 294 C218 294 235 270 264 218 C310 132 340 78 394 72 C448 78 478 132 524 218 C553 270 570 294 598 294 L730 294 L730 298 L58 298Z" fill="url(#forecast-area)"/>
+              <path data-motion="trace" style="--motion-duration:1250ms;--motion-delay:120ms" pathLength="1" d="M58 294 L190 294 C218 294 235 270 264 218 C310 132 340 78 394 72 C448 78 478 132 524 218 C553 270 570 294 598 294 L730 294" fill="none" stroke="#73daca" stroke-width="7" stroke-linecap="round"/>
+              <circle data-motion="pop" style="--motion-delay:1180ms" cx="394" cy="72" r="9" fill="#ff9e64"/>
+              <circle class="energy-traveler" data-motion="traveler" style="--motion-delay:180ms" r="6" fill="#ffc777"><animateMotion begin="indefinite" data-begin-delay="180" dur="1.3s" fill="freeze" path="M58 294 L190 294 C218 294 235 270 264 218 C310 132 340 78 394 72 C448 78 478 132 524 218 C553 270 570 294 598 294 L730 294"/></circle>
             </svg>
           </article>
           <div class="forecast-stats">
@@ -972,7 +972,7 @@
       <footer class="deck-footer"><span>HOURLY VALUE + 24H CURVE</span><span class="slide-number" data-current="6" data-total="10"></span></footer>
       <aside class="notes">
         <p>결과 화면에서는 선택한 시각의 예상 발전량과 이용률을 먼저 보여줍니다. 두 숫자를 함께 보면 설비 크기와 실제 활동 정도를 따로 이해할 수 있습니다.</p>
-        <p>아래에는 같은 날의 조건을 시간별로 계산한 24시간 곡선을 그립니다. 해가 뜬 뒤 발전량이 올라가고 정오 부근에서 가장 높아졌다가 저녁에 내려가는 흐름을 한눈에 확인할 수 있습니다.</p>
+        <p>아래에는 자정 00시부터 다음 자정 24시까지 계산한 곡선을 그립니다. 야간에는 0을 유지하고, 해가 뜬 뒤 올라가 정오 부근에서 가장 높아졌다가 저녁에 다시 0으로 내려가는 흐름을 한눈에 확인할 수 있습니다.</p>
         <p>또 피크 시각을 따로 표시해서 발전이 가장 활발할 것으로 예상되는 시간을 빠르게 찾을 수 있습니다. 이 화면은 <strong>Streamlit(스트림릿)</strong>으로 구현해 입력을 바꾸면 결과가 바로 다시 계산됩니다.</p>
         <p>여기까지가 사용자가 보는 부분입니다. 다음 장에서는 화면 뒤에서 데이터가 어떤 피처와 모델을 거쳐 검증되는지 기술적으로 조금 더 깊게 들어가 보겠습니다.</p>
       </aside>
@@ -1082,7 +1082,7 @@
             <svg viewBox="0 0 360 150" aria-hidden="true"><path data-motion="trace" style="--motion-delay:160ms" pathLength="1" d="M45 112 98 34l57 46 48-26 57 52 55-71" fill="none" stroke="#f7768e" stroke-width="4" stroke-linecap="round"/><circle data-motion="pop" style="--motion-delay:720ms" cx="155" cy="80" r="10" fill="#ff9e64"/></svg>
           </article>
           <article class="card limit-card" style="--card-glow:rgba(255,199,119,.14)">
-            <span class="step-no">LIMIT 02</span><h3>일부 값 중앙값 대치</h3><p>사용자가 비워 둔 기상 입력은 중앙값으로 채울 수 있지만 실제 관측보다 불확실합니다.</p><span class="reason-tag" style="color:var(--sun-soft)">대치 여부를 사용자에게 안내</span>
+            <span class="step-no">LIMIT 02</span><h3>데모 미입력 피처 대치</h3><p>화면이 받지 않는 snowfall · wind_direction · extra_solar_radiation은 중앙값으로 대치합니다.</p><span class="reason-tag" style="color:var(--sun-soft)">중앙값 대치 · 경고 표시</span>
             <svg viewBox="0 0 360 150" aria-hidden="true"><rect x="42" y="28" width="276" height="90" rx="18" fill="rgba(255,199,119,.06)" stroke="#ffc777"/><path data-motion="grow-x" style="--motion-delay:260ms" d="M72 73H288" stroke="#ffc777" stroke-width="8" stroke-linecap="round"/><circle data-motion="pop" style="--motion-delay:720ms" cx="180" cy="73" r="15" fill="#292e42" stroke="#ff9e64" stroke-width="4"/></svg>
           </article>
           <article class="card limit-card" style="--card-glow:rgba(115,218,202,.14)">
@@ -1093,8 +1093,8 @@
       </div>
       <footer class="deck-footer"><span>CLEAR LIMITS · RESPONSIBLE EXPANSION</span><span class="slide-number" data-current="9" data-total="10"></span></footer>
       <aside class="notes">
-        <p>현재 한계도 솔직히 말씀드리겠습니다. 첫째, 학습 데이터가 안정적으로 연결된 일부 지역을 중심으로 만들었기 때문에 아직 전국 어디서나 같은 품질로 예측하는 모델은 아닙니다.</p>
-        <p>둘째, 사용자가 일부 기상값을 비워 두면 학습 데이터의 중앙값으로 대치할 수 있습니다. 프로그램을 쉽게 쓰게 해 주지만, 실제 관측을 넣은 결과보다 불확실할 수 있어 대치 여부를 알려야 합니다.</p>
+        <p>현재 한계도 솔직히 말씀드리겠습니다. 첫째, 학습 데이터가 안정적으로 연결된 일부 지역을 중심으로 만들었기 때문에 아직 전국 어디서나 같은 품질로 예측하는 모델은 아닙니다. 광주 자료는 발전량 단위가 명시되지 않았고, 전력거래소 자료는 발전량이 아니라 거래량이라는 정의 차이도 있습니다.</p>
+        <p>둘째, 사용자의 미입력과 관계없이 데모가 직접 받지 않는 <strong>snowfall, wind_direction, extra_solar_radiation</strong> 같은 일부 학습 피처가 있습니다. 파이프라인은 이 값을 중앙값으로 대치하고, 결과 화면에서 경고 표시로 알려 줍니다.</p>
         <p>확장 방법은 분명합니다. 다른 지역의 발전량, 설비, 기상 이력을 같은 구조로 추가하고 품질을 확인한 뒤 모델을 다시 학습하면 지원 범위를 단계적으로 넓힐 수 있습니다.</p>
         <p>실시간 기상 예보와 운영 중인 발전소 데이터를 연결하는 것도 다음 과제입니다. 무조건 전국 모델이라고 말하기보다, 데이터가 검증된 지역부터 책임 있게 확장하는 것이 맞다고 생각했습니다.</p>
       </aside>
